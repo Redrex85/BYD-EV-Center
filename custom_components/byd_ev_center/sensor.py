@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import logging
+from datetime import datetime
 from typing import Any
 
 from homeassistant.components.sensor import (
@@ -36,6 +37,8 @@ from .const import (
     DOMAIN,
 )
 from .coordinator import PERIODS, BydMateCoordinator, _f
+from .departures import next_departure, summary as departures_summary
+from .shadow import ShadowLog
 from .byd_sources import resolve_model
 
 _LOGGER = logging.getLogger(__name__)
@@ -129,6 +132,8 @@ async def async_setup_entry(
         EnergiaCasaTotale(coordinator, name),
         Percorrenza(coordinator, name),
         Assicurazione(coordinator, name),
+        UsoTipico(coordinator, name),
+        ShadowAccordo(coordinator, name),
         FvMese(coordinator, name),
         FvTotale(coordinator, name),
         # --- dati nativi BYD (veicolo, connettività, potenza, gomme) ---
@@ -1692,3 +1697,63 @@ class BydPressioniPneumatici(MateSensor):
     @property
     def extra_state_attributes(self):
         return {k: v for k, v in self._vals().items() if v is not None}
+
+
+class UsoTipico(MateSensor):
+    """Km previsti per la partenza tipica di oggi (appresi dai viaggi)."""
+
+    def __init__(self, coordinator, name):
+        super().__init__(coordinator, name)
+        self._attr_unique_id = f"{coordinator.entry.entry_id}_uso_tipico"
+        self._attr_translation_key = "uso_tipico"
+        self._attr_native_unit_of_measurement = "km"
+        self._attr_device_class = SensorDeviceClass.DISTANCE
+        self._attr_state_class = SensorStateClass.MEASUREMENT
+        self._attr_icon = "mdi:calendar-route"
+
+    @property
+    def native_value(self):
+        need = self.coordinator.dep_need
+        return int(round(need.km)) if need.km > 0 else 0
+
+    @property
+    def extra_state_attributes(self):
+        coord = self.coordinator
+        need = coord.dep_need
+        now = datetime.now()
+        dep = next_departure(now, coord._dep_stats or {}, reserve_km=coord.reserve_km)
+        stat = (coord._dep_stats or {}).get(now.weekday())
+        return {
+            "settimana": departures_summary(coord._dep_stats or {}),
+            "partenza_prevista": dep.isoformat(timespec="minutes") if dep else None,
+            "fonte": need.source,
+            "campioni": stat.samples if stat else 0,
+            "kwh_mancanti": need.charge_kwh,
+            "target_soc": need.target_soc,
+        }
+
+
+class ShadowAccordo(MateSensor):
+    """Quanto la shadow mode ha azzeccato la decisione (solo validazione)."""
+
+    def __init__(self, coordinator, name):
+        super().__init__(coordinator, name)
+        self._attr_unique_id = f"{coordinator.entry.entry_id}_shadow_accordo"
+        self._attr_translation_key = "shadow_accordo"
+        self._attr_native_unit_of_measurement = "%"
+        self._attr_state_class = SensorStateClass.MEASUREMENT
+        self._attr_icon = "mdi:shield-check-outline"
+
+    @property
+    def native_value(self):
+        return ShadowLog(self.coordinator.store.data.get("shadow")).summary(
+            datetime.now())["accordo_pct"]
+
+    @property
+    def extra_state_attributes(self):
+        summ = ShadowLog(self.coordinator.store.data.get("shadow")).summary(datetime.now())
+        return {
+            "giorni": summ["giorni"],
+            "quarti": summ["quarti"],
+            "pronti": summ["giorni"] >= 7 and summ["accordo_pct"] >= 80.0,
+        }

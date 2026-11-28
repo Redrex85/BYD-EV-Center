@@ -89,7 +89,7 @@
               "charging_entity": "Lade-Binärsensor/Sensor",
               "plug_entity": "Steckerstatus (optional)",
               "location_entity": "Auto-GPS-Tracker (optional)",
-              "install_odo": "km bei Aktivierung (0 = ab Installationstag, 1 = ab Fahrzeugleben; gebraucht: km am Kaufdatum)"
+              "install_odo": "Kilometerstand bei Aktivierung (0 = ab Fahrzeugbeginn, 1 = ab Installationstag, >=100 = Kilometerstand zu diesem Datum)"
             }
           },
           "commands": {
@@ -218,6 +218,8 @@
             "data": {
               "notify_service": "Benachrichtigungsdienst (z. B. notify.michele)",
               "notify_days": "Tage für Fristenwarnung",
+              "reserve_km": "Reserve-km immer bereit (Minimum eines typischen Tages)",
+              "notify_ready_time": "Uhrzeit der Benachrichtigung Auto bereit",
               "notify_charge_start": "Benachrichtigung Ladestart",
               "notify_charge_end": "Benachrichtigung Ladeende",
               "low_soc_enabled": "Erinnerung bei niedriger Batterie (zuhause)",
@@ -326,7 +328,7 @@
               "charging_entity": "Lade-Binärsensor/Sensor",
               "plug_entity": "Steckerstatus (optional)",
               "location_entity": "Auto-GPS-Tracker (optional)",
-              "install_odo": "km bei Aktivierung (0 = ab Installationstag, 1 = ab Fahrzeugleben; gebraucht: km am Kaufdatum)"
+              "install_odo": "Kilometerstand bei Aktivierung (0 = ab Fahrzeugbeginn, 1 = ab Installationstag, >=100 = Kilometerstand zu diesem Datum)"
             }
           },
           "commands": {
@@ -455,6 +457,8 @@
             "data": {
               "notify_service": "Benachrichtigungsdienst (z. B. notify.michele)",
               "notify_days": "Tage für Fristenwarnung",
+              "reserve_km": "Reserve-km immer bereit (Minimum eines typischen Tages)",
+              "notify_ready_time": "Uhrzeit der Benachrichtigung Auto bereit",
               "notify_charge_start": "Benachrichtigung Ladestart",
               "notify_charge_end": "Benachrichtigung Ladeende",
               "low_soc_enabled": "Erinnerung bei niedriger Batterie (zuhause)",
@@ -697,6 +701,12 @@
   },
   "entity": {
     "sensor": {
+      "uso_tipico": {
+        "name": "Typische Nutzung"
+      },
+      "shadow_accordo": {
+        "name": "Shadow-Mode-Übereinstimmung"
+      },
       "eff_km_per_kwh": {
         "name": "Km pro kWh"
       },
@@ -1056,6 +1066,9 @@
       },
       "notify_daily": {
         "name": "Tageszusammenfassung"
+      },
+      "notify_ready": {
+        "name": "Benachrichtigung Auto bereit"
       },
       "notify_dead": {
         "name": "Fristen-Benachrichtigung"

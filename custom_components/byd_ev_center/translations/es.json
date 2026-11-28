@@ -89,7 +89,7 @@
               "charging_entity": "Sensor/binario de carga",
               "plug_entity": "Estado del enchufe (opcional)",
               "location_entity": "Rastreador GPS del coche (opcional)",
-              "install_odo": "Km en la activación (0 = desde la instalación, 1 = desde el inicio del coche; usado: km en la fecha de compra)"
+              "install_odo": "Kilómetros al activar (0 = desde el inicio de vida del coche, 1 = desde la instalación, >=100 = km del odómetro en esa fecha)"
             }
           },
           "commands": {
@@ -218,6 +218,8 @@
             "data": {
               "notify_service": "Servicio de notificación (ej. notify.michele)",
               "notify_days": "Días de aviso de vencimiento",
+              "reserve_km": "Km de reserva siempre listos (mínimo del día típico)",
+              "notify_ready_time": "Hora de la notificación coche listo",
               "notify_charge_start": "Notificación de inicio de recarga",
               "notify_charge_end": "Notificación de fin de recarga",
               "low_soc_enabled": "Recordatorio de batería baja (en casa)",
@@ -326,7 +328,7 @@
               "charging_entity": "Sensor/binario de carga",
               "plug_entity": "Estado del enchufe (opcional)",
               "location_entity": "Rastreador GPS del coche (opcional)",
-              "install_odo": "Km en la activación (0 = desde la instalación, 1 = desde el inicio del coche; usado: km en la fecha de compra)"
+              "install_odo": "Kilómetros al activar (0 = desde el inicio de vida del coche, 1 = desde la instalación, >=100 = km del odómetro en esa fecha)"
             }
           },
           "commands": {
@@ -455,6 +457,8 @@
             "data": {
               "notify_service": "Servicio de notificación (ej. notify.michele)",
               "notify_days": "Días de aviso de vencimiento",
+              "reserve_km": "Km de reserva siempre listos (mínimo del día típico)",
+              "notify_ready_time": "Hora de la notificación coche listo",
               "notify_charge_start": "Notificación de inicio de recarga",
               "notify_charge_end": "Notificación de fin de recarga",
               "low_soc_enabled": "Recordatorio de batería baja (en casa)",
@@ -697,6 +701,12 @@
   },
   "entity": {
     "sensor": {
+      "uso_tipico": {
+        "name": "Uso típico"
+      },
+      "shadow_accordo": {
+        "name": "Acuerdo del modo sombra"
+      },
       "eff_km_per_kwh": {
         "name": "Km por kWh"
       },
@@ -1056,6 +1066,9 @@
       },
       "notify_daily": {
         "name": "Resumen diario"
+      },
+      "notify_ready": {
+        "name": "Notificación coche listo"
       },
       "notify_dead": {
         "name": "Notificación vencimientos"

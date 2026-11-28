@@ -1,3 +1,32 @@
+## 1.0.13-beta - Porting 1.1.43-1.1.47 del riferimento
+
+- **Partenze apprese**: nuovi sensori `Uso Tipico` (km del giorno tipico,
+  partenza prevista, fonte `learned`/`reserve`/`away`, campioni, kWh mancanti
+  e SoC target) e notifiche "Auto pronta per domani" / "Carica ora", con
+  orario configurabile (default 21:00), riserva km configurabile e switch
+  `notify_ready`. Le statistiche usano p80/mediana sugli ultimi 8 campioni
+  dello stesso giorno della settimana (minimo 3) e moduli puri senza Home
+  Assistant (`departures.py`, `tools/test_departures.py`).
+- **Shadow mode**: nuovo sensore `Accordo Shadow Mode` e log dei quarti
+  d'ora intenzione vs realtà. Solo validazione: nessun comando alla wallbox.
+  Persistenza e export/import dello storico `shadow`.
+- **Unità e visualizzazione**: Impostazioni riunisce palette e lingua in
+  "🎨 Aspetto e lingua" e aggiunge "📐 Unità e visualizzazione": km/mi,
+  EUR/GBP con tasso manuale, separatore decimali. Solo visualizzazione del
+  pannello: sensori, recorder e storico restano in km/€. Simboli reali €/£,
+  fallback `—`, nessun `?` o `€€`.
+- **`install_odo` e risparmi**: `0` = tutti i km dell'odometro (modalità
+  `birth`), `1` = cattura una volta all'attivazione, `≥100` = baseline
+  manuale. I totali e il carburante usano i km determinati da `install_odo`;
+  `da_installazione` espone km/termica/elettrica/differenza. `d_carb` non
+  sottrae più le ricariche dichiarate (riga separata). `€/km`, `€/100km`,
+  badge `kWh/100km` in archivio e `risp_netto_tot` corretti.
+- **Scadenze e notifiche**: non arrivano più avvisi km-scadenza se restano
+  km mancanti anche con `giorni=0`; la notifica di avvio ricarica usa il
+  nome auto configurato invece della capacità.
+- **Verifiche**: moduli puri con self-check, `tools/check_status.py` con
+  controlli [70]/[71], `py_compile`, `node --check`, diff chiavi i18n = 0.
+
 ## 1.0.12 - Release: correzioni della segnalazione di @PedroHA2026
 
 Stessi cinque fix della gemella Renault (1.1.42). Segnalazione di **@PedroHA2026**: pannello con Home Assistant in lingua non italiana, potenza della pinza di misura in W, wallbox senza sensori, import storico senza km.

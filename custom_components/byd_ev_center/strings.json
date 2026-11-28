@@ -89,7 +89,7 @@
               "charging_entity": "Sensore/binary sensor in carica",
               "plug_entity": "Stato spina collegata (opzionale)",
               "location_entity": "Tracker GPS posizione auto (opzionale)",
-              "install_odo": "Chilometri all'attivazione (0 = dal giorno d'installazione, 1 = dall'inizio vita auto; usata: km alla data d'acquisto)"
+              "install_odo": "Chilometri all'attivazione (0 = dall'inizio vita auto, 1 = dal giorno d'installazione, >=100 = km odometro a quella data)"
             }
           },
           "commands": {
@@ -218,6 +218,8 @@
             "data": {
               "notify_service": "Servizio notifiche (es. notify.michele)",
               "notify_days": "Giorni di preavviso scadenze",
+              "reserve_km": "Km di riserva sempre pronti (minimo del giorno tipico)",
+              "notify_ready_time": "Orario notifica auto pronta",
               "notify_charge_start": "Notifica avvio ricarica",
               "notify_charge_end": "Notifica fine ricarica",
               "low_soc_enabled": "Promemoria batteria bassa (a casa)",
@@ -326,7 +328,7 @@
               "charging_entity": "Sensore/binary sensor in carica",
               "plug_entity": "Stato spina collegata (opzionale)",
               "location_entity": "Tracker GPS posizione auto (opzionale)",
-              "install_odo": "Chilometri all'attivazione (0 = dal giorno d'installazione, 1 = dall'inizio vita auto; usata: km alla data d'acquisto)"
+              "install_odo": "Chilometri all'attivazione (0 = dall'inizio vita auto, 1 = dal giorno d'installazione, >=100 = km odometro a quella data)"
             }
           },
           "commands": {
@@ -455,6 +457,8 @@
             "data": {
               "notify_service": "Servizio notifiche (es. notify.michele)",
               "notify_days": "Giorni di preavviso scadenze",
+              "reserve_km": "Km di riserva sempre pronti (minimo del giorno tipico)",
+              "notify_ready_time": "Orario notifica auto pronta",
               "notify_charge_start": "Notifica avvio ricarica",
               "notify_charge_end": "Notifica fine ricarica",
               "low_soc_enabled": "Promemoria batteria bassa (a casa)",
@@ -697,6 +701,12 @@
   },
   "entity": {
     "sensor": {
+      "uso_tipico": {
+        "name": "Uso tipico"
+      },
+      "shadow_accordo": {
+        "name": "Accordo shadow mode"
+      },
       "eff_km_per_kwh": {
         "name": "Km per kWh"
       },
@@ -1041,6 +1051,9 @@
       },
       "notify_daily": {
         "name": "Riepilogo Giornaliero"
+      },
+      "notify_ready": {
+        "name": "Notifica auto pronta"
       },
       "notify_dead": {
         "name": "Notifica Scadenze"

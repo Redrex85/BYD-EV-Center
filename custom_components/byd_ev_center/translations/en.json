@@ -89,7 +89,7 @@
               "charging_entity": "Charging sensor/binary sensor",
               "plug_entity": "Plug status (optional)",
               "location_entity": "Car GPS tracker (optional)",
-              "install_odo": "Km at activation (0 = from install day, 1 = from car birth; used car: km at purchase date)"
+              "install_odo": "Odometer at setup (0 = from car's first day, 1 = from install day, >=100 = odometer km at that date)"
             }
           },
           "commands": {
@@ -218,6 +218,8 @@
             "data": {
               "notify_service": "Notify service (e.g. notify.michele)",
               "notify_days": "Deadline warning days",
+              "reserve_km": "Reserve km always ready (typical day minimum)",
+              "notify_ready_time": "Ready-to-leave notification time",
               "notify_charge_start": "Charge start notification",
               "notify_charge_end": "Charge end notification",
               "low_soc_enabled": "Low battery reminder (at home)",
@@ -326,7 +328,7 @@
               "charging_entity": "Charging sensor/binary sensor",
               "plug_entity": "Plug status (optional)",
               "location_entity": "Car GPS tracker (optional)",
-              "install_odo": "Km at activation (0 = from install day, 1 = from car birth; used car: km at purchase date)"
+              "install_odo": "Odometer at setup (0 = from car's first day, 1 = from install day, >=100 = odometer km at that date)"
             }
           },
           "commands": {
@@ -455,6 +457,8 @@
             "data": {
               "notify_service": "Notify service (e.g. notify.michele)",
               "notify_days": "Deadline warning days",
+              "reserve_km": "Reserve km always ready (typical day minimum)",
+              "notify_ready_time": "Ready-to-leave notification time",
               "notify_charge_start": "Charge start notification",
               "notify_charge_end": "Charge end notification",
               "low_soc_enabled": "Low battery reminder (at home)",
@@ -697,6 +701,12 @@
   },
   "entity": {
     "sensor": {
+      "uso_tipico": {
+        "name": "Typical use"
+      },
+      "shadow_accordo": {
+        "name": "Shadow mode agreement"
+      },
       "eff_km_per_kwh": {
         "name": "Km per kWh"
       },
@@ -1056,6 +1066,9 @@
       },
       "notify_daily": {
         "name": "Daily summary"
+      },
+      "notify_ready": {
+        "name": "Car ready notification"
       },
       "notify_dead": {
         "name": "Deadline notification"

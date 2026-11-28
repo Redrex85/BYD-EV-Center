@@ -105,6 +105,8 @@ from .const import (
     CONF_NOTIFY_CHARGE_START,
     CONF_NOTIFY_DAYS,
     CONF_NOTIFY_SERVICE,
+    CONF_RESERVE_KM,
+    CONF_NOTIFY_READY_TIME,
     CONF_TAGLIANDO_DATA,
     CONF_TAGLIANDO_MODE,
     CONF_NAME,
@@ -179,6 +181,8 @@ from .const import (
     DEFAULT_LOW_SOC_START,
     DEFAULT_LOW_SOC_END,
     DEFAULT_NOTIFY_DAYS,
+    DEFAULT_RESERVE_KM,
+    DEFAULT_NOTIFY_READY_TIME,
     DEFAULT_POLL_INTERVAL,
     DEFAULT_PRICE_HOME,
     DEFAULT_PRICE_PUBLIC,
@@ -381,8 +385,8 @@ def _car_schema(defaults: dict[str, Any], lang: str = "it") -> vol.Schema:
             vol.Optional(
                 CONF_LOCATION_ENTITY, description={"suggested_value": defaults.get(CONF_LOCATION_ENTITY)}
             ): EntitySelector(EntitySelectorConfig(domain=["device_tracker", "sensor"])),
-            # baseline del confronto: 0 = dal giorno dell'installazione, 1 = dall'inizio
-            # vita dell'auto, oppure i km alla data d'acquisto (auto usata)
+            # baseline del confronto: 0 = dall'inizio vita auto, 1 = dal giorno
+            # d'installazione, >=100 = km odometro a quella data
             vol.Optional(CONF_INSTALL_ODO, default=defaults.get(CONF_INSTALL_ODO, 1.0)): NumberSelector(
                 NumberSelectorConfig(min=0, max=1000000, step=1, unit_of_measurement="km",
                                      mode=NumberSelectorMode.BOX)),
@@ -672,6 +676,10 @@ def _settings_schema(defaults: dict[str, Any], lang: str = "it") -> vol.Schema:
             vol.Optional(CONF_NOTIFY_SERVICE, description={"suggested_value": defaults.get(CONF_NOTIFY_SERVICE, "")}): TextSelector(),
             vol.Optional(CONF_NOTIFY_DAYS, default=defaults.get(CONF_NOTIFY_DAYS, DEFAULT_NOTIFY_DAYS)): NumberSelector(
                 NumberSelectorConfig(min=1, max=90, step=1, unit_of_measurement=_unit(lang, "gg"))),
+            vol.Optional(CONF_NOTIFY_READY_TIME, default=defaults.get(CONF_NOTIFY_READY_TIME, DEFAULT_NOTIFY_READY_TIME)): TimeSelector(),
+            vol.Optional(CONF_RESERVE_KM, default=defaults.get(CONF_RESERVE_KM, DEFAULT_RESERVE_KM)): NumberSelector(
+                NumberSelectorConfig(min=0, max=500, step=5, unit_of_measurement="km",
+                                     mode=NumberSelectorMode.BOX)),
             vol.Required(CONF_NOTIFY_CHARGE_START, default=defaults.get(CONF_NOTIFY_CHARGE_START, True)): BooleanSelector(),
             vol.Required(CONF_NOTIFY_CHARGE_END, default=defaults.get(CONF_NOTIFY_CHARGE_END, True)): BooleanSelector(),
             vol.Required(CONF_LOW_SOC_ENABLED, default=defaults.get(CONF_LOW_SOC_ENABLED, True)): BooleanSelector(),

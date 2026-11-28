@@ -31,6 +31,7 @@ async def async_setup_entry(
         MateSwitch(coordinator, "home_balance", False, "mdi:home-lightning-bolt"),
         MateSwitch(coordinator, "battery_night_only", False, "mdi:weather-night"),
         MateSwitch(coordinator, "notify_daily", True, "mdi:calendar-today"),
+        MateSwitch(coordinator, "notify_ready", True, "mdi:car-clock"),
         MateSwitch(coordinator, "notify_dead", True, "mdi:calendar-alert"),
         MateSwitch(coordinator, "notify_bal", True, "mdi:home-lightning-bolt"),
         MateSwitch(coordinator, "notify_sol", True, "mdi:white-balance-sunny"),

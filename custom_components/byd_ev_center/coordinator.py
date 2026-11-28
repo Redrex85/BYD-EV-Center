@@ -48,6 +48,8 @@ from .const import (
     CONF_NOTIFY_DAYS,
     CONF_NOTIFY_SERVICE,
     CONF_NOTIFY_TEXTS,
+    CONF_RESERVE_KM,
+    CONF_NOTIFY_READY_TIME,
     CONF_ODOMETER,
     CONF_NOTIFY_CHARGE_START,
     CONF_NOTIFY_CHARGE_END,
@@ -146,6 +148,8 @@ DEFAULT_WB_START_W,
     DEFAULT_TAGLIANDO_INTERVALLO,
     DEFAULT_ASSICURAZIONE_COSTO,
     DEFAULT_NOTIFY_DAYS,
+    DEFAULT_RESERVE_KM,
+    DEFAULT_NOTIFY_READY_TIME,
     DOMAIN,
     MANUFACTURER,
     TRIP_MIN_KM,
@@ -154,7 +158,15 @@ DEFAULT_WB_START_W,
     WALLBOX_CHARGING_STATES,
     WALLBOX_FINISHED_TOKENS,
 )
+from .departures import (
+    MIN_SAMPLES,
+    DayStat,
+    need_for,
+    next_departure,
+    weekday_stats,
+)
 from .meters import DeltaMeter, PeriodMeter, period_keys
+from .shadow import ShadowLog, decide
 from .store import MateStore
 from .trip_engine import TripEngine, aggregate, group_by_day
 
@@ -341,7 +353,7 @@ def _charge_split(c: dict[str, Any]) -> tuple[float, float, float, float]:
 _NOTIFY_L10N: dict[str, dict[str, str]] = {
     "it": {
         "cs_title": "⚡ Ricarica avviata",
-        "cs_msg": "La {cap:.0f}-kWh si sta caricando.\nTipo: {tipo}\nBatteria: {soc}%",
+        "cs_msg": "La {nome} si sta caricando.\nTipo: {tipo}\nBatteria: {soc}%",
         "lb_title": "⚠️ Batteria bassa",
         "lb_msg": "Batteria al {soc}% ({rng} km).\nCollega la wallbox!",
         "bal_title": "🏠 Bilanciamento casa",
@@ -356,6 +368,11 @@ _NOTIFY_L10N: dict[str, dict[str, str]] = {
         "dead_msg": "Scadenze in arrivo:\n{righe}",
         "auto_start_title": "🔋 Ricarica avviata",
         "auto_start_msg": "La ricarica è iniziata alle {{ now().strftime('%d-%m-%Y %H:%M') }}",
+        "ready_title": "🚗 Auto pronta per domani",
+        "ready_body": "Partenza tipica di {km} km: batteria al {soc}%, mancano {kwh} kWh. Attacca la spina stasera.",
+        "ready_body_unk": "Partenza tipica di {km} km: batteria al {soc}%, mancano {kwh} kWh. Controlla che l'auto sia in carica.",
+        "ready_now_title": "🔌 Carica ora",
+        "ready_now_body": "Tra poco parti: mancano {kwh} kWh (batteria al {soc}%). Avvia la ricarica adesso.",
         "sum_title": "📊 Oggi con la tua BYD",
         "sum_km": "Km oggi", "sum_energy": "Energia consumata oggi",
         "sum_cost": "Costo totale energia oggi (stimato, tariffa casa)",
@@ -367,7 +384,7 @@ _NOTIFY_L10N: dict[str, dict[str, str]] = {
     },
     "en": {
         "cs_title": "⚡ Charging started",
-        "cs_msg": "The {cap:.0f}-kWh is charging.\nType: {tipo}\nBattery: {soc}%",
+        "cs_msg": "{nome} is charging.\nType: {tipo}\nBattery: {soc}%",
         "lb_title": "⚠️ Low battery",
         "lb_msg": "Battery at {soc}% ({rng} km).\nPlug in the wallbox!",
         "bal_title": "🏠 Home balancing",
@@ -382,6 +399,11 @@ _NOTIFY_L10N: dict[str, dict[str, str]] = {
         "dead_msg": "Upcoming deadlines:\n{righe}",
         "auto_start_title": "🔋 Charging started",
         "auto_start_msg": "Charging started at {{ now().strftime('%d-%m-%Y %H:%M') }}",
+        "ready_title": "🚗 Ready to leave tomorrow",
+        "ready_body": "Typical trip of {km} km: battery at {soc}%, {kwh} kWh missing. Plug in tonight.",
+        "ready_body_unk": "Typical trip of {km} km: battery at {soc}%, {kwh} kWh missing. Check the car is charging.",
+        "ready_now_title": "🔌 Charge now",
+        "ready_now_body": "You leave soon: {kwh} kWh missing (battery {soc}%). Start charging now.",
         "sum_title": "📊 Today with your BYD",
         "sum_km": "Km today", "sum_energy": "Energy used today",
         "sum_cost": "Total energy cost today (estimated, home tariff)",
@@ -393,7 +415,7 @@ _NOTIFY_L10N: dict[str, dict[str, str]] = {
     },
     "fr": {
         "cs_title": "⚡ Recharge démarrée",
-        "cs_msg": "La {cap:.0f} kWh se recharge.\nType : {tipo}\nBatterie : {soc} %",
+        "cs_msg": "{nome} est en charge.\nType : {tipo}\nBatterie : {soc} %",
         "lb_title": "⚠️ Batterie faible",
         "lb_msg": "Batterie à {soc} % ({rng} km).\nBranchez la wallbox !",
         "bal_title": "🏠 Équilibrage maison",
@@ -408,6 +430,11 @@ _NOTIFY_L10N: dict[str, dict[str, str]] = {
         "dead_msg": "Échéances à venir :\n{righe}",
         "auto_start_title": "🔋 Recharge démarrée",
         "auto_start_msg": "Recharge démarrée à {{ now().strftime('%d-%m-%Y %H:%M') }}",
+        "ready_title": "🚗 Voiture prête demain",
+        "ready_body": "Trajet type de {km} km : batterie à {soc}%, {kwh} kWh manquants. Branchez ce soir.",
+        "ready_body_unk": "Trajet type de {km} km : batterie à {soc}%, {kwh} kWh manquants. Vérifiez que la voiture charge.",
+        "ready_now_title": "🔌 Chargez maintenant",
+        "ready_now_body": "Départ prochain : {kwh} kWh manquants (batterie {soc}%). Lancez la charge maintenant.",
         "sum_title": "📊 Aujourd'hui avec votre BYD",
         "sum_km": "Km aujourd'hui", "sum_energy": "Énergie consommée aujourd'hui",
         "sum_cost": "Coût total énergie aujourd'hui (estimé, tarif maison)",
@@ -419,7 +446,7 @@ _NOTIFY_L10N: dict[str, dict[str, str]] = {
     },
     "es": {
         "cs_title": "⚡ Recarga iniciada",
-        "cs_msg": "La de {cap:.0f} kWh se está cargando.\nTipo: {tipo}\nBatería: {soc}%",
+        "cs_msg": "{nome} se está cargando.\nTipo: {tipo}\nBatería: {soc}%",
         "lb_title": "⚠️ Batería baja",
         "lb_msg": "Batería al {soc}% ({rng} km).\n¡Conecta la wallbox!",
         "bal_title": "🏠 Balance casa",
@@ -434,6 +461,11 @@ _NOTIFY_L10N: dict[str, dict[str, str]] = {
         "dead_msg": "Vencimientos próximos:\n{righe}",
         "auto_start_title": "🔋 Recarga iniciada",
         "auto_start_msg": "Recarga iniciada a las {{ now().strftime('%d-%m-%Y %H:%M') }}",
+        "ready_title": "🚗 Coche listo mañana",
+        "ready_body": "Trayecto típico de {km} km: batería al {soc}%, faltan {kwh} kWh. Conecta esta noche.",
+        "ready_body_unk": "Trayecto típico de {km} km: batería al {soc}%, faltan {kwh} kWh. Comprueba que el coche está cargando.",
+        "ready_now_title": "🔌 Carga ahora",
+        "ready_now_body": "Sales pronto: faltan {kwh} kWh (batería al {soc}%). Empieza a cargar ahora.",
         "sum_title": "📊 Hoy con tu BYD",
         "sum_km": "Km hoy", "sum_energy": "Energía consumida hoy",
         "sum_cost": "Coste total energía hoy (estimado, tarifa casa)",
@@ -445,7 +477,7 @@ _NOTIFY_L10N: dict[str, dict[str, str]] = {
     },
     "de": {
         "cs_title": "⚡ Laden gestartet",
-        "cs_msg": "Der {cap:.0f}-kWh lädt.\nTyp: {tipo}\nBatterie: {soc} %",
+        "cs_msg": "{nome} lädt.\nTyp: {tipo}\nBatterie: {soc} %",
         "lb_title": "⚠️ Batterie schwach",
         "lb_msg": "Batterie bei {soc} % ({rng} km).\nWallbox anschließen!",
         "bal_title": "🏠 Haus-Balancing",
@@ -460,6 +492,11 @@ _NOTIFY_L10N: dict[str, dict[str, str]] = {
         "dead_msg": "Anstehende Fristen:\n{righe}",
         "auto_start_title": "🔋 Laden gestartet",
         "auto_start_msg": "Laden gestartet um {{ now().strftime('%d-%m-%Y %H:%M') }}",
+        "ready_title": "🚗 Morgen bereit",
+        "ready_body": "Typische Fahrt von {km} km: Akku bei {soc}%, {kwh} kWh fehlen. Heute Abend einstecken.",
+        "ready_body_unk": "Typische Fahrt von {km} km: Akku bei {soc}%, {kwh} kWh fehlen. Prüfen, ob das Auto lädt.",
+        "ready_now_title": "🔌 Jetzt laden",
+        "ready_now_body": "Du fährst bald: {kwh} kWh fehlen (Akku {soc}%). Jetzt laden starten.",
         "sum_title": "📊 Heute mit deinem BYD",
         "sum_km": "Km heute", "sum_energy": "Heute verbrauchte Energie",
         "sum_cost": "Gesamtenergiekosten heute (geschätzt, Haustarif)",
@@ -639,6 +676,8 @@ class BydMateCoordinator(DataUpdateCoordinator):
         # usata dagli attributi dei sensori per l'auto-refresh della card
         self.version = ""
         self.notify_days = int(_f(opts.get(CONF_NOTIFY_DAYS), 30))
+        self.notify_ready_time = str(
+            opts.get(CONF_NOTIFY_READY_TIME) or DEFAULT_NOTIFY_READY_TIME)[:5]
         self.tagliando_mode = str(opts.get(CONF_TAGLIANDO_MODE) or "km")
         self.tagliando_data = str(opts.get(CONF_TAGLIANDO_DATA) or "")
         self.assicurazione_costo = _f(opts.get(CONF_ASSICURAZIONE_COSTO), 400.0)
@@ -657,6 +696,10 @@ class BydMateCoordinator(DataUpdateCoordinator):
         _days = opts.get(CONF_LOW_SOC_DAYS)
         self.low_soc_days = [str(d) for d in _days] if isinstance(_days, (list, tuple)) and _days \
             else list(DEFAULT_LOW_SOC_DAYS)
+        # --- partenze apprese (avviso "auto pronta") e shadow mode --------------
+        self.reserve_km = _f(opts.get(CONF_RESERVE_KM), DEFAULT_RESERVE_KM)
+        self._dep_stats: dict[int, DayStat] | None = None
+        self._dep_ts = 0.0
         # --- sperimentazione GSE -------------------------------------------------
         self.gse_wpa = max(_f(opts.get(CONF_GSE_WPA), DEFAULT_GSE_WPA), 1.0)
         self.gse_kw_max = _f(opts.get(CONF_GSE_KW_MAX), DEFAULT_GSE_KW_MAX)
@@ -1523,16 +1566,22 @@ class BydMateCoordinator(DataUpdateCoordinator):
             _inst = self.store.data.setdefault("install", {})
             _man = _f(self.opts.get(CONF_INSTALL_ODO), 1.0)
             if _man >= 100:
-                # baseline scelta a mano in Configura: vale piu' della cattura automatica
-                if _inst.get("odometer") != _man:
+                # baseline manuale: prevale sulla cattura automatica
+                if _f(_inst.get("odometer")) != _man:
                     _inst["odometer"] = _man
                     _inst["date"] = _inst.get("date") or today_key
+                _inst.pop("mode", None)
+            elif _man == 0:
+                # 0 = dall'inizio vita auto: conta tutti i km dell'odometro
+                if _f(_inst.get("odometer")) != 0.0 or _inst.get("mode") != "birth":
+                    _inst["odometer"] = 0.0
+                    _inst["mode"] = "birth"
+                    _inst["date"] = _inst.get("date") or today_key
             elif _f(_inst.get("odometer")) < 100:
-                # valori di default (0/1 km) non sono una scelta: la baseline si
-                # aggancia all'odometro attuale, altrimenti "da quando usi
-                # l'integrazione" contava TUTTI i km dell'auto (segnalato)
+                # 1 = dal giorno d'installazione: cattura una volta l'odometro
                 _inst["odometer"] = round(odometer, 1)
                 _inst["date"] = today_key
+                _inst.pop("mode", None)
         if not self.today_rec or self.today_rec.get("data") != today_key:
             if self.today_rec.get("data"):
                 prev = dict(self.today_rec)
@@ -1617,6 +1666,9 @@ class BydMateCoordinator(DataUpdateCoordinator):
             arch_mese[prev_mese] = round(_f(self.km_meters["monthly"].last), 1)
 
         self.persist()
+
+        # statistiche di partenza: i viaggi non cambiano piu' spesso di cosi'
+        self._refresh_departures()
 
         # --- stime ricarica ---------------------------------------------------------
         # target: se la carica programmata è attiva uso il SUO SoC (quello dell'automazione),
@@ -1705,9 +1757,13 @@ class BydMateCoordinator(DataUpdateCoordinator):
             # Km MIEI: si parte dall'odometro all'attivazione (auto comprata usata
             # con 10000 km: quei km non sono tuoi, il costo termico va sui tuoi).
             _base0 = _f(self.store.data.get("install", {}).get("odometer"))
-            # baseline inaffidabile (1 km): meglio i km davvero tracciati
-            # dell'odometro intero (0 = "usa i viaggi", vedi _periodo)
-            km_tot = odometer - _base0 if 100 <= _base0 < odometer else 0.0
+            # 0/mode=birth = tutti i km; 1 = sentinella installazione; >=100 = baseline manuale
+            if self.store.data.get("install", {}).get("mode") == "birth":
+                km_tot = odometer if _base0 == 0 else max(0.0, odometer - _base0)
+            elif 100 <= _base0 < odometer:
+                km_tot = odometer - _base0
+            else:
+                km_tot = 0.0
 
             def _chg_cost(pred) -> float:
                 """Costo ricariche del periodo, dai RECORD (i meter live non sono affidabili)."""
@@ -1821,11 +1877,16 @@ class BydMateCoordinator(DataUpdateCoordinator):
             # È il numero PIÙ AFFIDABILE: entrambi i lati nascono da dati reali
             # (km percorsi con l'integrazione attiva vs ricariche registrate), zero input manuale.
             _inst = self.store.data.get("install", {})
+            _inst_mode = str(_inst.get("mode") or "")
             _odo_base = _f(_inst.get("odometer"))
-            savings["install_odometer"] = round(_odo_base, 1) if _odo_base > 0 else None
+            savings["install_odometer"] = 0.0 if _inst_mode == "birth" else (
+                round(_odo_base, 1) if _odo_base > 0 else None)
             savings["install_date"] = _inst.get("date") or None
-            if _odo_base > 0 and odometer > _odo_base:
-                km_i = odometer - _odo_base
+            _birth = _inst_mode == "birth" and _odo_base == 0
+            _base_ok = (_birth and odometer > 0) or (
+                not _birth and _odo_base >= 100 and odometer > _odo_base)
+            if _base_ok:
+                km_i = odometer if _birth else (odometer - _odo_base)
                 termica_i = km_i * litri_100 * _prezzo_of(lambda d: True) / 100.0
                 elettrica_i = _f(savings.get("elettrico_totale"))  # solo ricariche registrate
                 savings["da_installazione"] = {
@@ -1834,6 +1895,26 @@ class BydMateCoordinator(DataUpdateCoordinator):
                     "elettrica": round(elettrica_i, 2),
                     "differenza": round(termica_i - elettrica_i, 2),
                 }
+                # allinea i totali alla baseline install_odo
+                carb_corr = km_i * litri_100 * _prezzo_of(lambda d: True) / 100.0
+                savings["termica_totale"] = round(carb_corr, 2)
+                if isinstance(savings.get("termica"), dict):
+                    savings["termica"]["carburante"] = round(carb_corr, 2)
+                    savings["termica"]["totale"] = round(
+                        carb_corr + _f(savings["termica"].get("tagliandi"))
+                        + _f(savings["termica"].get("bollo")), 2)
+                _e_corr = _f(savings.get("elettrico_totale"))
+                savings["totale"] = round(carb_corr - _e_corr, 2)
+                if isinstance(savings.get("elettrica"), dict):
+                    savings["elettrica"]["differenza"] = round(
+                        _f(savings["termica"].get("totale"))
+                        - _f(savings["elettrica"].get("totale")), 2)
+                savings["differenza"] = round(
+                    _f(savings["termica"].get("totale"))
+                    - _f(savings["elettrica"].get("totale")), 2)
+                savings["netto"] = savings["differenza"]
+                savings["d_carb"] = round(
+                    carb_corr - _f(savings["elettrica"].get("ricariche")), 2)
 
             # --- fotovoltaico: quanto hai risparmiato caricando col sole -----------
             kwh_fv = sum(_charge_split(c)[0] for c in charges)
@@ -2382,6 +2463,10 @@ class BydMateCoordinator(DataUpdateCoordinator):
                 pass
         # riepilogo giornaliero: FUORI dai blocchi condizionali, a ogni poll
         await self._check_daily_summary(now, data)
+        # shadow mode: solo osservazione, nessun comando alla wallbox
+        self._shadow_tick(data, wb_delta, now)
+        # avviso "auto pronta" per la partenza tipica
+        await self._check_departure_ready(now)
         return data
 
     # ------------------------------------------------------------ fine ricarica
@@ -3464,7 +3549,17 @@ class BydMateCoordinator(DataUpdateCoordinator):
         today_key = oggi.strftime("%Y-%m-%d")
         if counters.get("last_notify") == today_key:
             return
-        vicine = [s for s in scadenze if s["giorni"] <= self.notify_days]
+        def _arrived(s):
+            km = s.get("km")
+            if km is None:
+                return True
+            try:
+                return float(str(km).replace(",", ".")) <= 0
+            except (TypeError, ValueError):
+                return True
+        # non notificare una scadenza km se mancano ancora km, anche con giorni=0
+        vicine = [s for s in scadenze
+                  if s["giorni"] <= self.notify_days and _arrived(s)]
         if not vicine:
             return
         righe = "\n".join(f"• {s['nome']}: {s['data']} (tra {s['giorni']} gg)" for s in vicine)
@@ -3491,6 +3586,115 @@ class BydMateCoordinator(DataUpdateCoordinator):
         except (KeyError, IndexError, ValueError):
             # testo utente con placeholder sbagliati: non far fallire la notifica
             return s
+
+
+    # ------------------------------------------- partenze apprese / auto pronta
+    def _refresh_departures(self) -> None:
+        """Statistiche di partenza per giorno della settimana: al massimo all'ora."""
+        ts = time.time()
+        if self._dep_stats is not None and ts - self._dep_ts < 3600:
+            return
+        self._dep_ts = ts
+        daily = list(self.store.data.get("daily") or [])
+        oggi = str((self.today_rec or {}).get("data") or "")
+        if oggi and all(str(d.get("data") or "") != oggi for d in daily):
+            daily.append(self.today_rec)
+        self._dep_stats = weekday_stats(
+            list(self.store.data.get("trips") or []), daily, now=datetime.now(),
+            charges=list(self.store.data.get("charges") or []))
+
+    @property
+    def dep_need(self):
+        """Energia necessaria per la partenza tipica di oggi."""
+        stat = (self._dep_stats or {}).get(datetime.now().weekday())
+        soc = _num(self.hass, self.opts.get(CONF_BATTERY_LEVEL), 0.0)
+        if not 0 < soc <= 100:
+            soc = None
+        return need_for(stat, self.reserve_km, soc, self.capacity,
+                        stat.consumption if stat else None)
+
+    @staticmethod
+    def _ready_vals(need, soc: float) -> dict[str, Any]:
+        return {"km": need.km, "kwh": need.charge_kwh, "soc": int(round(soc)),
+                "fonte": need.source}
+
+    async def _check_departure_ready(self, now: datetime) -> None:
+        """Avviso serale "auto pronta" e, entro 3 ore dalla partenza, "carica ora"."""
+        if not self.notify_service or not self._switch_on("notify_ready"):
+            return
+        if self._dep_stats is None:
+            return
+        stat = self._dep_stats.get(now.weekday())
+        if stat is None or stat.samples < MIN_SAMPLES:
+            return
+        soc = _num(self.hass, self.opts.get(CONF_BATTERY_LEVEL), 0.0)
+        if not 0 < soc <= 100:
+            return
+        plug = self._plug_connected()
+        if plug:
+            return
+        need = self.dep_need
+        if need.charge_kwh <= 1.0:
+            return
+        counters = self.store.data.setdefault("counters", {})
+        vals = self._ready_vals(need, soc)
+
+        dep = next_departure(now, self._dep_stats, reserve_km=self.reserve_km)
+        if dep is not None and 0 <= (dep - now).total_seconds() <= 3 * 3600:
+            ultimo = str(counters.get("last_ready_now") or "")
+            scaduto = True
+            if ultimo:
+                try:
+                    scaduto = (now - datetime.fromisoformat(ultimo)).total_seconds() > 3 * 3600
+                except ValueError:
+                    scaduto = True
+            if scaduto:
+                await self._send_notify(self._tr("ready_now_title", **vals),
+                                        self._tr("ready_now_body", **vals))
+                counters["last_ready_now"] = now.isoformat(timespec="seconds")
+                self.persist(force=True)
+            return
+
+        rt = str(self.notify_ready_time or DEFAULT_NOTIFY_READY_TIME)
+        try:
+            rh, rm = (int(x) for x in rt.split(":")[:2])
+        except Exception:
+            rh, rm = 21, 0
+        if (now.hour, now.minute) < (rh, rm):
+            return
+        if str(counters.get("last_ready") or "") == now.date().isoformat():
+            return
+        body = "ready_body" if plug is False else "ready_body_unk"
+        await self._send_notify(self._tr("ready_title", **vals), self._tr(body, **vals))
+        counters["last_ready"] = now.date().isoformat()
+        self.persist(force=True)
+
+    def _shadow_tick(self, data: dict[str, Any], energy_kwh: float, now: datetime) -> None:
+        """Registra intenzione vs realta' del quartod'ora: nessun comando."""
+        soc = _f(data.get("battery"), 0.0)
+        charging = bool(data.get("charging"))
+        plugged = self._plug_connected()
+        if plugged is None or not 0 < soc <= 100:
+            decision = None
+        else:
+            sc = (self.store.data.get("schedule", {}) or {}).get("ricarica") or {}
+            attivo = bool(sc.get("attivo"))
+            if attivo and self._setting_opt("charge_sched_mode",
+                                            self.charge_sched_mode) == "orario":
+                giorni = [d for d in (sc.get("giorni") or []) if d in WEEKDAYS]
+                oggi_ok = not giorni or WEEKDAYS[now.weekday()] in giorni
+                plan = oggi_ok and _in_window(
+                    now.strftime("%H:%M"),
+                    str(sc.get("inizio") or "") or self.charge_start_time,
+                    str(sc.get("fine") or "") or self.charge_stop_time)
+            else:
+                plan = attivo
+            decision = decide(soc=soc, target_soc=data.get("target_soc"),
+                              plugged=plugged, charging=charging, plan_window=plan)
+        log = ShadowLog(self.store.data.get("shadow"))
+        if log.update(now, decision, charging, energy_kwh):
+            self.store.data["shadow"] = log.to_dict()
+            self.persist(force=True)
 
     async def _send_notify(self, title: str, message: str) -> None:
         """Invia una notifica tramite il servizio notify configurato."""
@@ -3872,9 +4076,12 @@ class BydMateCoordinator(DataUpdateCoordinator):
         # --- avvio / fine ricarica ------------------------------------------------
         if events.get("charge_started") and self._switch_on("notify_start"):
             zona = data.get("tipo_ricarica", "")
+            nome_auto = (self.entry.data.get(CONF_NAME)
+                         or self.entry.options.get(CONF_NAME)
+                         or self.entry.title or "Auto")
             await self._send_notify(
                 self._tr("cs_title"),
-                self._tr("cs_msg", cap=data.get('capacity', 60), tipo=zona,
+                self._tr("cs_msg", nome=nome_auto, tipo=zona,
                          soc=data.get('battery')),
             )
         # --- fine ricarica: notifica NATIVA (nessuna automazione da creare) --------

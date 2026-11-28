@@ -20,7 +20,7 @@
  */
 
 /** Versione compilata: usata per l'auto-refresh quando l'integrazione viene aggiornata. */
-const BYD_VER = "1.0.12";
+const BYD_VER = "1.0.13-beta";
 let _recVerChecked = false;
 /** timestamp del caricamento pagina: cache-busting della foto utente senza flicker */
 const _REC_PAGE_TS = Date.now();
@@ -40,6 +40,18 @@ const I18N = {
     lbl_posteriore_sx: "Posteriore sinistra", lbl_posteriore_dx: "Posteriore destra",
     byd_yes: "Sì", byd_no: "No", byd_open: "Aperte", byd_closed: "Chiuse",
     note_byd_source: "Dati letti dall'integrazione BYD Vehicle (cloud DiLink). La disponibilità dipende dal modello e dalla versione dell'auto.",
+    h3_aspetto_lingua: "🎨 Aspetto e lingua",
+    h3_unita_visualizzazione: "📐 Unità e visualizzazione",
+    lbl_dist_unit: "Unità distanza",
+    lbl_currency: "Valuta",
+    lbl_fx_gbp: "Tasso EUR→GBP",
+    lbl_dec_sep: "Separatore decimali",
+    opt_dec_locale: "Locale (lingua)",
+    opt_dec_comma: "Virgola (1.234,56)",
+    opt_dec_dot: "Punto (1,234.56)",
+    note_display_only: "Solo visualizzazione pannello: sensori e storico restano in km/€.",
+    nts_ready: "🚗 Auto pronta",
+    nt_ready: "🚗 Auto pronta",
   },
   en: {
     nav_p1: "Overview", nav_p2: "Trips", nav_p3: "Stats", nav_p4: "Charges",
@@ -328,6 +340,18 @@ const I18N = {
     toast_charge_updated: "✏️ Charge updated",
     toast_charge_deleted: "🗑 Charge deleted",
     toast_no_stop: "⚠️ Charge stop not mapped (Settings → Wallbox)",
+    h3_aspetto_lingua: "🎨 Appearance & language",
+    h3_unita_visualizzazione: "📐 Units & display",
+    lbl_dist_unit: "Distance unit",
+    lbl_currency: "Currency",
+    lbl_fx_gbp: "EUR→GBP rate",
+    lbl_dec_sep: "Decimal separator",
+    opt_dec_locale: "Locale (language)",
+    opt_dec_comma: "Comma (1,234.56)",
+    opt_dec_dot: "Dot (1,234.56)",
+    note_display_only: "Panel display only: sensors and history stay in km/€.",
+    nts_ready: "🚗 Car ready",
+    nt_ready: "🚗 Car ready",
   },
   fr: {
     nav_p1: "Aperçu", nav_p2: "Trajets", nav_p3: "Statistiques", nav_p4: "Recharges",
@@ -616,6 +640,18 @@ const I18N = {
     toast_charge_updated: "✏️ Recharge modifiée",
     toast_charge_deleted: "🗑 Recharge supprimée",
     toast_no_stop: "⚠️ Arrêt recharge non mappé (Réglages → Wallbox)",
+    h3_aspetto_lingua: "🎨 Apparence et langue",
+    h3_unita_visualizzazione: "📐 Unités et affichage",
+    lbl_dist_unit: "Unité de distance",
+    lbl_currency: "Devise",
+    lbl_fx_gbp: "Taux EUR→GBP",
+    lbl_dec_sep: "Séparateur décimal",
+    opt_dec_locale: "Locale (langue)",
+    opt_dec_comma: "Virgule (1.234,56)",
+    opt_dec_dot: "Point (1,234.56)",
+    note_display_only: "Affichage panneau uniquement : capteurs et historique restent en km/€.",
+    nts_ready: "🚗 Voiture prête",
+    nt_ready: "🚗 Voiture prête",
   },
   es: {
     nav_p1: "Resumen",
@@ -913,6 +949,18 @@ const I18N = {
     toast_charge_updated: "✏️ Recarga modificada",
     toast_charge_deleted: "🗑 Recarga eliminada",
     toast_no_stop: "⚠️ Parada de recarga no mapeada (Ajustes → Wallbox)",
+    h3_aspetto_lingua: "🎨 Aspecto e idioma",
+    h3_unita_visualizzazione: "📐 Unidades y visualización",
+    lbl_dist_unit: "Unidad de distancia",
+    lbl_currency: "Moneda",
+    lbl_fx_gbp: "Tasa EUR→GBP",
+    lbl_dec_sep: "Separador decimal",
+    opt_dec_locale: "Local (idioma)",
+    opt_dec_comma: "Coma (1.234,56)",
+    opt_dec_dot: "Punto (1,234.56)",
+    note_display_only: "Solo visualización del panel: sensores e historial siguen en km/€.",
+    nts_ready: "🚗 Coche listo",
+    nt_ready: "🚗 Coche listo",
   },
   de: {
     nav_p1: "Übersicht",
@@ -1210,6 +1258,18 @@ const I18N = {
     toast_charge_updated: "✏️ Ladung geändert",
     toast_charge_deleted: "🗑 Ladung gelöscht",
     toast_no_stop: "⚠️ Ladestopp nicht zugeordnet (Einstellungen → Wallbox)",
+    h3_aspetto_lingua: "🎨 Darstellung & Sprache",
+    h3_unita_visualizzazione: "📐 Einheiten & Anzeige",
+    lbl_dist_unit: "Entfernungseinheit",
+    lbl_currency: "Währung",
+    lbl_fx_gbp: "EUR→GBP-Kurs",
+    lbl_dec_sep: "Dezimaltrennzeichen",
+    opt_dec_locale: "Locale (Sprache)",
+    opt_dec_comma: "Komma (1.234,56)",
+    opt_dec_dot: "Punkt (1,234.56)",
+    note_display_only: "Nur Panel-Anzeige: Sensoren und Verlauf bleiben in km/€.",
+    nts_ready: "🚗 Auto bereit",
+    nt_ready: "🚗 Auto bereit",
   },
 };
 
@@ -3469,11 +3529,36 @@ class BydEvCenterPanel extends HTMLElement {
     const v = s ? this._attrAny(s, ["list", "items", "trips", "days", "viaggi", "ricariche", "data", "rows", "righe", "rotte"]) : null;
     return Array.isArray(v) ? v : [];
   }
+  _disp() {
+    try {
+      return {
+        dist: localStorage.getItem("rec_dist_unit") || "km",
+        cur: localStorage.getItem("rec_currency") || "EUR",
+        fx: parseFloat(localStorage.getItem("rec_fx_gbp") || "0.86") || 0.86,
+        dec: localStorage.getItem("rec_dec_sep") || "locale",
+      };
+    } catch (_) { return { dist: "km", cur: "EUR", fx: 0.86, dec: "locale" }; }
+  }
+  _locNum() {
+    const d = this._disp().dec;
+    if (d === "dot") return "en-US";
+    if (d === "comma") return "it-IT";
+    return _loc();
+  }
   _fmt(v, dec = 1) {
     if (v === null || v === undefined || isNaN(v)) return "—";
-    return v.toLocaleString("it-IT", { minimumFractionDigits: dec, maximumFractionDigits: dec });
+    return Number(v).toLocaleString(this._locNum(), { minimumFractionDigits: dec, maximumFractionDigits: dec });
   }
-  _i(v) { return v === null || v === undefined || isNaN(v) ? "—" : Math.round(v).toLocaleString("it-IT"); }
+  _i(v) { return v === null || v === undefined || isNaN(v) ? "—" : Math.round(Number(v)).toLocaleString(this._locNum()); }
+  _distUnit() { return this._disp().dist === "mi" ? "mi" : "km"; }
+  _moneyUnit() { return this._disp().cur === "GBP" ? "£" : "€"; }
+  _distV(v) { if (v === null || v === undefined || isNaN(v)) return null; const n = Number(v); return this._disp().dist === "mi" ? n * 0.621371 : n; }
+  _moneyV(v) { if (v === null || v === undefined || isNaN(v)) return null; const n = Number(v); return this._disp().cur === "GBP" ? n * this._disp().fx : n; }
+  _fmtDist(v, dec = 1) { const n = this._distV(v); return n === null ? "—" : this._fmt(n, dec); }
+  _fmtMoney(v, dec = 2) { const n = this._moneyV(v); return n === null ? "—" : this._fmt(n, dec); }
+  _effUnit() { return this._disp().dist === "mi" ? "kWh/100mi" : "kWh/100km"; }
+  _effV(v) { if (v === null || v === undefined || isNaN(v)) return null; const n = Number(v); return this._disp().dist === "mi" ? n / 0.621371 : n; }
+  _fmtEff(v, dec = 1) { const n = this._effV(v); return n === null ? "—" : this._fmt(n, dec); }
   _d(iso) { const m = String(iso || "").match(/^(\d{4})-(\d{2})-(\d{2})/); return m ? `${m[3]}-${m[2]}-${m[1]}` : (iso || "—"); }
   _zn(z) {
     const s = String(z ?? "").trim();
@@ -3692,6 +3777,10 @@ class BydEvCenterPanel extends HTMLElement {
         return (typeof k === "number" && k > 0) ? k * 100 : c100;
       }
       case "risp_netto_tot": {
+        const s = S._sensorByPrefix("risparmio_totale_vs");
+        const a = s && s.attributes ? s.attributes : null;
+        const di = a && a.da_installazione;
+        if (a && a.install_odometer === 0 && di && typeof di.differenza === "number") return di.differenza;
         const vs = [S._field("risp_tot"), S._field("risp_tagliandi"), S._field("risp_bollo")].filter((v) => typeof v === "number");
         return vs.length ? vs.reduce((a, v) => a + v, 0) : null;
       }
@@ -3862,6 +3951,7 @@ class BydEvCenterPanel extends HTMLElement {
       case "n_fuel_price": return S._nid("prezzo_carburante");
       case "n_low_soc": return S._nid("batteria_minima_promemoria");
       case "sw_start": return S._swid("notifica_avvio_ricarica");
+      case "sw_ready": return S._swid("notifica_auto_pronta");
       case "sw_end": return S._swid("notifica_fine_ricarica");
       case "sw_low": return S._swid("promemoria_batteria_bassa");
       case "nt_cs": return S._swid("notifica_avvio_ricarica");
@@ -4260,6 +4350,16 @@ class BydEvCenterPanel extends HTMLElement {
         this._translateDom();
       });
     }
+    // impostazioni visualizzazione (solo pannello, localStorage)
+    const dmap = { dist: "rec_dist_unit", cur: "rec_currency", fx: "rec_fx_gbp", dec: "rec_dec_sep" };
+    this.shadowRoot.querySelectorAll("[data-disp]").forEach((el) => {
+      const k = el.dataset.disp, ls = dmap[k];
+      if (!ls) return;
+      const saved = localStorage.getItem(ls);
+      if (saved !== null && saved !== "") el.value = saved;
+      if (k === "fx" && (saved === null || saved === "")) el.value = "0.86";
+      el.addEventListener("change", () => { localStorage.setItem(ls, el.value); this._update(); });
+    });
     // notify salvato localmente → config runtime se non impostato in YAML
     if (!this._cfg.notify) { const nn = localStorage.getItem("byd_notify"); if (nn) this._cfg.notify = nn; }
     this._update();
@@ -4460,11 +4560,12 @@ class BydEvCenterPanel extends HTMLElement {
       ["notifica_avvio_ricarica", _t("nt_start", "⚡ Notifica avvio ricarica")],
       ["notifica_fine_ricarica", _t("nt_end", "🔋 Notifica fine ricarica")],
       ["promemoria_batteria_bassa", _t("nt_low", "⚠️ Promemoria batteria bassa")],
+      ["notifica_auto_pronta", _t("nts_ready", "🚗 Auto pronta")],
     ];
     const sig = rows.map(([k]) => S._swid(k)).join("|");
     if (host.dataset.sig !== sig) {
       host.dataset.sig = sig;
-      host.innerHTML = rows.map(([k, label]) => `<div class="row"><span>${label}</span><label class="switch"><input type="checkbox" data-ntsw="${_esc(S._swid(k))}"><span></span></label></div>`).join("");
+      host.innerHTML = rows.map(([k, label]) => `<div class="row"><span>${label}</span><label class="switch"><input type="checkbox" data-ntsw="${_esc(S._swid(k))}"${k === "notifica_auto_pronta" ? ` data-nsw="sw_ready"` : ""}><span></span></label></div>`).join("");
       host.querySelectorAll("[data-ntsw]").forEach((el) => el.addEventListener("change", () =>
         S._call("switch", el.checked ? "turn_on" : "turn_off", { entity_id: el.dataset.ntsw },
           el.checked ? "🔔 Notifica attivata" : "🔕 Notifica disattivata")));
@@ -4916,7 +5017,7 @@ class BydEvCenterPanel extends HTMLElement {
     if (tbSc) {
       tbSc.innerHTML = _scRows.slice(0, 6).map((r) => {
         const haKm = r.km !== undefined && r.km !== null && !isNaN(parseFloat(r.km));
-        const val = haKm ? `${this._i(parseFloat(r.km))} km` : `${r.giorni ?? r.gg ?? "—"} gg`;
+        const val = haKm ? `${this._i(this._distV(parseFloat(r.km)))} ${this._distUnit()}` : `${r.giorni ?? r.gg ?? "—"} gg`;
         return `<tr><td>${_esc(r.tipo ?? r.nome ?? "—")}</td><td><b>${_esc(val)}</b></td></tr>`;
       }).join("") || `<tr><td colspan="2" style="color:var(--muted)">Nessuna scadenza</td></tr>`;
     }
@@ -4926,7 +5027,7 @@ class BydEvCenterPanel extends HTMLElement {
         const g = parseInt(r.giorni ?? r.gg, 10);
         // se la scadenza è per KM mostro i km mancanti (es. cambio gomme), altrimenti i giorni
         const haKm = r.km !== undefined && r.km !== null && !isNaN(parseFloat(r.km));
-        const val = haKm ? `${this._i(parseFloat(r.km))} km` : (isNaN(g) ? "—" : g + " gg");
+        const val = haKm ? `${this._i(this._distV(parseFloat(r.km)))} ${this._distUnit()}` : (isNaN(g) ? "—" : g + " gg");
         const ref = haKm ? parseFloat(r.km) : g;
         const col = isNaN(ref) ? "var(--muted)" : (ref <= 15 ? "var(--bad)" : ref <= 45 ? "var(--warn)" : "var(--good)");
         return `<div class="row"><span>${_esc(r.tipo ?? r.nome ?? "—")}</span>` +
@@ -4964,7 +5065,7 @@ class BydEvCenterPanel extends HTMLElement {
       const rows = this._list(this._sid("percorrenza"));
       const r = rows.find((x) => this._slug(String(x.nome ?? "")) === per);
       const v = r ? parseFloat(r[key]) : NaN;
-      el.textContent = isNaN(v) ? "—" : (key === "km" ? this._i(v) + " km" : this._fmt(v, 2) + " kWh");
+      el.textContent = isNaN(v) ? "—" : (key === "km" ? this._i(this._distV(v)) + " " + this._distUnit() : this._fmt(v, 2) + " kWh");
     });
     // tabella storico tagliandi
     const tbTag = root.querySelector('[data-c="tab-tagliandi"]');
@@ -5744,7 +5845,7 @@ class BydEvCenterPanel extends HTMLElement {
     const s = this._sensorByPrefix("risparmio_totale_vs");
     const a = s && s.attributes ? s.attributes : null;
     const money = (k, v) => root.querySelectorAll(`[data-sv="${k}"]`).forEach((el) => {
-      el.textContent = (v === null || v === undefined || isNaN(v)) ? "—" : this._fmt(v, 2);
+      el.textContent = (v === null || v === undefined || isNaN(v)) ? "—" : this._fmtMoney(v, 2);
     });
     const bar = root.querySelector('[data-c="bar-risp"]');
     const keys = ["t_carb", "e_ric", "d_carb", "e_pre", "pre_kwh", "t_tag", "e_tag", "d_tag",
@@ -5760,15 +5861,20 @@ class BydEvCenterPanel extends HTMLElement {
     money("t_carb", t.carburante); money("e_ric", e.ricariche);
     money("e_pre", e.ricariche_pre);
     root.querySelectorAll('[data-sv="pre_kwh"]').forEach((el) => { el.textContent = this._fmt(a.pre_kwh || 0, 1); });
-    money("d_carb", (t.carburante || 0) - ((e.ricariche || 0) + (e.ricariche_pre || 0)));
+    money("d_carb", (t.carburante || 0) - (e.ricariche || 0));
     money("t_tag", t.tagliandi); money("e_tag", e.tagliandi);
     money("d_tag", (t.tagliandi || 0) - (e.tagliandi || 0));
     money("t_bollo", t.bollo); money("e_bollo", e.bollo);
     money("d_bollo", (t.bollo || 0) - (e.bollo || 0));
-    money("t_tot", t.totale); money("e_tot", e.totale); money("d_tot", a.differenza);
-    money("fv_eur", a.fv_eur); money("fv_kwh", a.fv_kwh);
-    // confronto "da installazione" (solo dati reali)
     const di = a.da_installazione;
+    money("t_tot", t.totale); money("e_tot", e.totale);
+    money("d_tot", di && di.differenza !== null && di.differenza !== undefined ? di.differenza : a.differenza);
+    money("fv_eur", a.fv_eur);
+    root.querySelectorAll('[data-sv="fv_kwh"]').forEach((el) => {
+      el.textContent = (a.fv_kwh === null || a.fv_kwh === undefined || isNaN(a.fv_kwh))
+        ? "—" : this._fmt(a.fv_kwh, 1);
+    });
+    // confronto "da installazione" (solo dati reali)
     money("i_diff", di ? di.differenza : null);
     money("i_term", di ? di.termica : null);
     money("i_ele", di ? di.elettrica : null);
@@ -5782,7 +5888,7 @@ class BydEvCenterPanel extends HTMLElement {
         ? "⚠️ Mancano i kWh/€ caricati prima: questo valore è gonfiato (le ricariche fatte prima non sono contate). Compila Configura → Prezzi."
         : "";
     });
-    root.querySelectorAll('[data-sv="km"]').forEach((el) => { el.textContent = this._i(a.km_totali); });
+    root.querySelectorAll('[data-sv="km"]').forEach((el) => { el.textContent = this._i((a.install_odometer === 0 && di) ? di.km : a.km_totali); });
     root.querySelectorAll('[data-sv="prezzo"]').forEach((el) => {
       el.textContent = (a.prezzo_termico === null || a.prezzo_termico === undefined)
         ? "—" : this._fmt(a.prezzo_termico, 2);
@@ -5791,14 +5897,14 @@ class BydEvCenterPanel extends HTMLElement {
       const max = Math.max(t.totale || 0, e.totale || 0, 1);
       const row = (label, val, color) => `
         <div style="margin-bottom:12px">
-          <div style="display:flex;justify-content:space-between;font-size:12.5px"><span>${label}</span><b>${this._fmt(val, 2)} €</b></div>
+          <div style="display:flex;justify-content:space-between;font-size:12.5px"><span>${label}</span><b>${this._fmtMoney(val, 2)} ${this._moneyUnit()}</b></div>
           <div style="height:14px;border-radius:7px;background:var(--panel2);margin-top:5px;overflow:hidden">
             <i style="display:block;height:14px;border-radius:7px;width:${Math.max(3, ((val || 0) / max) * 100)}%;background:${color}"></i></div>
         </div>`;
       bar.innerHTML = row("🔴 Auto termica", t.totale, "#e05555")
         + row("🟢 Auto elettrica", e.totale, "#22c55e")
         + `<div style="margin-top:14px;padding-top:10px;border-top:1px solid var(--line);display:flex;justify-content:space-between">
-             <b>💚 Risparmio</b><b style="color:var(--accent);font-size:19px">${this._fmt(a.differenza, 2)} €</b></div>`;
+             <b>💚 Risparmio</b><b style="color:var(--accent);font-size:19px">${this._fmtMoney(di && di.differenza !== null && di.differenza !== undefined ? di.differenza : a.differenza, 2)} ${this._moneyUnit()}</b></div>`;
     }
   }
   _wb_state_txt() {
@@ -5842,7 +5948,7 @@ class BydEvCenterPanel extends HTMLElement {
     const head = document.createElement("div");
     head.dataset.c = "bars7-head";
     head.style.cssText = "font-size:11.5px;color:var(--muted);margin-bottom:8px";
-    head.textContent = `7 ${_ui("giorni")}: ${this._i(totKm)} km · ${this._fmt(totKwh, 1)} kWh` +
+    head.textContent = `7 ${_ui("giorni")}: ${this._i(this._distV(totKm))} ${this._distUnit()} · ${this._fmt(totKwh, 1)} kWh` +
       (media > 0 ? ` · media ${this._fmt(media, 2)} km/kWh` : "");
     box.parentElement.insertBefore(head, box);
     box.innerHTML = data.map((d) => {
@@ -5893,7 +5999,7 @@ class BydEvCenterPanel extends HTMLElement {
     tb.innerHTML = rows.map(([k, g]) => {
       const eff = g.km > 0 ? g.kwh / g.km * 100 : 0;
       return `<tr><td>${_esc(k)}</td><td>${g.n}</td><td>${this._i(g.km)}</td><td>${this._fmt(g.kwh, 1)}</td>
-        <td><span class="badge">${this._fmt(eff, 1)}</span></td><td>${this._fmt(g.costo, 2)} €</td></tr>`;
+        <td><span class="badge">${this._fmtEff(eff, 1)} ${this._effUnit()}</span></td><td>${this._fmtMoney(g.costo, 2)} ${this._moneyUnit()}</td></tr>`;
     }).join("") || `<tr><td colspan="6" style="color:var(--muted)">Nessun dato per il filtro</td></tr>`;
   }
   _tableMesi(root) {
@@ -6001,10 +6107,10 @@ class BydEvCenterPanel extends HTMLElement {
         ? `${Math.round(r.batteria_inizio)}% → ${Math.round(r.batteria_fine)}%`
         : (d !== undefined && d !== null ? d + "%" : "—");
       return `<tr><td>${this._d(r.data)}</td>        <td>${r.stima_orario ? "≈ " : ""}${r.ora_inizio ?? "—"}${r.ora_fine ? "–" + r.ora_fine : ""}</td>
-        <td><b>${this._fmt(parseFloat(r.km ?? r.chilometri ?? 0), 1)}</b></td>
-        <td>${soc}</td><td>${d !== undefined && d !== null ? d + "%" : "—"}</td><td>${this._fmt(parseFloat(r.kwh_consumati ?? r.kwh ?? 0), 2)}</td>
-        <td><span class="badge">${this._fmt(parseFloat(eff ?? 0), 1)}</span></td>
-        <td>${this._fmt(parseFloat(r.costo_stimato ?? r.costo ?? 0), 2)} €</td>
+        <td><b>${this._fmtDist(parseFloat(r.km ?? r.chilometri ?? 0), 1)} ${this._distUnit()}</b></td>
+        <td>${soc}</td><td>${d !== undefined && d !== null ? d + "%" : "—"}</td><td>${this._fmt(parseFloat(r.kwh_consumati ?? r.kwh ?? 0), 2)} kWh</td>
+        <td><span class="badge">${this._fmtEff(parseFloat(eff ?? 0), 1)} ${this._effUnit()}</span></td>
+        <td>${this._fmtMoney(parseFloat(r.costo_stimato ?? r.costo ?? 0), 2)} ${this._moneyUnit()}</td>
         <td>${_esc(this._zn(r.zona_partenza ?? r.ricarica_precedente))}${r.luogo_partenza ? `<br><span style="color:var(--muted);font-size:11px">${_esc(r.luogo_partenza)}${r.paese_partenza ? " · " + _esc(r.paese_partenza) : ""}</span>` : ""}</td>
         <td>${_esc(this._zn(r.zona_arrivo))}${r.luogo_arrivo ? `<br><span style="color:var(--muted);font-size:11px">${_esc(r.luogo_arrivo)}${r.paese_arrivo ? " · " + _esc(r.paese_arrivo) : ""}</span>` : ""}</td></tr>`;
     }).join("") || `<tr><td colspan="10" style="color:var(--muted)">Nessun viaggio per il filtro scelto</td></tr>`;
@@ -6170,13 +6276,13 @@ class BydEvCenterPanel extends HTMLElement {
       const tot = Object.values(mesi).flat();
       const km = tot.reduce((a, r) => a + r.km, 0);
       return `<details class="anno" data-tk="${y}" ${op(y, true)}>
-        <summary>▼ ${y} <span class="tr">${tot.length} ${_pl(tot.length, "giorni")} · <b>${this._i(km)} km</b></span></summary>
+        <summary>▼ ${y} <span class="tr">${tot.length} ${_pl(tot.length, "giorni")} · <b>${this._i(this._distV(km))} ${this._distUnit()}</b></span></summary>
         ${Object.entries(mesi).sort((a, b) => b[0].localeCompare(a[0])).map(([m, rs]) => {
           const kmM = rs.reduce((a, r) => a + r.km, 0);
           const nm = NOMI_MESI()[parseInt(m, 10) - 1] || m;
           return `<details class="mese" data-tk="${y}-${m}" ${op(`${y}-${m}`, `${y}-${m}` === lastKey)}>
-            <summary>▼ ${nm} <span class="tr">${rs.length} ${_pl(rs.length, "giorni")} · <b>${this._i(kmM)} km</b></span></summary>
-            ${rs.map((r) => `<div class="giorno">• <b>${this._d(r.data)}</b> — ${this._fmt(r.km, 1)} km <span class="badge">${this._fmt(effOf(r), 1)}</span> · ${this._fmt(r.costo, 2)} €</div>`).join("")}
+            <summary>▼ ${nm} <span class="tr">${rs.length} ${_pl(rs.length, "giorni")} · <b>${this._i(this._distV(kmM))} ${this._distUnit()}</b></span></summary>
+            ${rs.map((r) => `<div class="giorno">• <b>${this._d(r.data)}</b> — ${this._fmtDist(r.km, 1)} ${this._distUnit()} <span class="badge">${this._fmtEff(effOf(r), 1)} ${this._effUnit()}</span> · ${this._fmtMoney(r.costo, 2)} ${this._moneyUnit()}</div>`).join("")}
           </details>`;
         }).join("")}
       </details>`;
@@ -6227,7 +6333,7 @@ class BydEvCenterPanel extends HTMLElement {
     const icons = { Inverno: "❄️", Primavera: "🌸", Estate: "☀️", Autunno: "🍂" };
     box.innerHTML = ["Inverno", "Primavera", "Estate", "Autunno"].map((s) => {
       const eff = acc[s].km > 0 ? acc[s].kwh / acc[s].km * 100 : NaN;
-      return `<div class="row"><span>${icons[s]} ${s}</span><b>${isNaN(eff) ? "—" : this._fmt(eff, 1) + " kWh/100km"}</b></div>`;
+      return `<div class="row"><span>${icons[s]} ${s}</span><b>${isNaN(eff) ? "—" : this._fmtEff(eff, 1) + " " + this._effUnit()}</b></div>`;
     }).join("") || `<div style="color:var(--muted)">Nessun dato stagionale</div>`;
   }
   _rowsAttr(root) {
@@ -6449,8 +6555,8 @@ const PAGES = () => ({
     <div class="card"><h3>${_t("h3_efficienza", "Efficienza")}</h3>
       <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px">
         <div style="text-align:center"><div class="big" style="font-size:24px;color:var(--accent)" data-f="perc_100km" data-dec="1">—</div><div style="color:var(--muted);font-size:10.5px">% batt./100km</div></div>
-        <div style="text-align:center"><div class="big" style="font-size:24px" data-f="costo_km" data-dec="3">—</div><div style="color:var(--muted);font-size:10.5px">costo/km</div></div>
-        <div style="text-align:center"><div class="big" style="font-size:24px" data-f="costo_100" data-dec="2">—</div><div style="color:var(--muted);font-size:10.5px">costo/100km</div></div>
+        <div style="text-align:center"><div class="big" style="font-size:24px" data-f="costo_km" data-dec="3">—</div><div style="color:var(--muted);font-size:10.5px">€/km</div></div>
+        <div style="text-align:center"><div class="big" style="font-size:24px" data-f="costo_100" data-dec="2">—</div><div style="color:var(--muted);font-size:10.5px">€/100km</div></div>
       </div>
       <div style="margin-top:10px">
         <div class="row"><span>${_t("lbl_viaggio_in_corso", "Viaggio in corso")}</span><b data-f="trip_attivo">—</b></div>
@@ -6887,11 +6993,10 @@ const PAGES = () => ({
       <div data-c="zone-rows"><div style="color:var(--muted);font-size:12px">—</div></div>
       <div class="btn" data-cmd="save_zones" style="margin-top:8px">${_t("btn_salva_zone", "💾 Salva zone")}</div>
       <div style="color:var(--muted);font-size:11px;margin-top:6px">${_t("note_zone", "Le ricariche in queste zone contano come pubbliche, con il prezzo che imposti. Home resta la zona dei bilanciamenti wallbox e del fotovoltaico.")}</div></div>
-    <div class="card palette"><h3>${_t("h3_palette_colori_byd", "🎨 Palette (colori BYD)")}</h3>
+    <div class="card palette"><h3>${_t("h3_aspetto_lingua", "🎨 Aspetto e lingua")}</h3>
+      <div style="color:var(--muted);font-size:11px;text-transform:uppercase;letter-spacing:.06em;margin-bottom:6px">${_t("h3_palette_colori_byd", "🎨 Palette (colori BYD)")}</div>
       <div style="display:flex;gap:8px;flex-wrap:wrap">${THEMES.map(([id, dot, label]) => `<button class="btn" data-palette="${id}"><span class="sw" style="background:${dot}"></span> ${_t("theme_" + id, label)}</button>`).join("")}</div>
-      <div style="color:var(--muted);font-size:11px;margin-top:8px">Temi HA in /themes: byd-blu, giallo, verde, aviation</div></div>
-    <div class="card"><h3>${_t("h3_lingua", "🌐 Lingua")}</h3>
-      <div class="inp"><span>${_t("lbl_lingua_pannello", "Lingua pannello")}</span>
+      <div class="inp" style="margin-top:12px"><span>${_t("lbl_lingua_pannello", "Lingua pannello")}</span>
         <select data-lang style="width:130px">
           <option value="">🌐 ${_t("opt_automatica_home_assistant", "Automatica (Home Assistant)")}</option>
           <option value="it">🇮🇹 Italiano</option>
@@ -6900,7 +7005,20 @@ const PAGES = () => ({
           <option value="es">🇪🇸 Español</option>
           <option value="de">🇩🇪 Deutsch</option>
         </select></div>
-      <div style="color:var(--muted);font-size:11px;margin-top:4px">"Automatica" segue la lingua di HA.</div></div>
+      <div style="border-top:1px solid var(--line);margin:12px 0;padding-top:10px;color:var(--muted);font-size:11px;text-transform:uppercase;letter-spacing:.06em">${_t("h3_unita_visualizzazione", "📐 Unità e visualizzazione")}</div>
+      <div class="inp"><span>${_t("lbl_dist_unit", "Unità distanza")}</span>
+        <select data-disp="dist" style="width:150px"><option value="km">km</option><option value="mi">mi</option></select></div>
+      <div class="inp"><span>${_t("lbl_currency", "Valuta")}</span>
+        <select data-disp="cur" style="width:150px"><option value="EUR">€ EUR</option><option value="GBP">£ GBP</option></select></div>
+      <div class="inp"><span>${_t("lbl_fx_gbp", "Tasso EUR→GBP")}</span>
+        <input data-disp="fx" type="number" step="0.0001" min="0.1" max="5" style="width:110px"><span class="u">£/€</span></div>
+      <div class="inp"><span>${_t("lbl_dec_sep", "Separatore decimali")}</span>
+        <select data-disp="dec" style="width:150px">
+          <option value="locale">${_t("opt_dec_locale", "Locale (lingua)")}</option>
+          <option value="comma">${_t("opt_dec_comma", "Virgola (1.234,56)")}</option>
+          <option value="dot">${_t("opt_dec_dot", "Punto (1,234.56)")}</option>
+        </select></div>
+      <div style="color:var(--muted);font-size:11.5px;margin-top:4px">${_t("note_display_only", "Solo visualizzazione pannello: sensori e storico restano in km/€.")}</div></div>
     <div class="card"><h3>${_t("h3_notifiche", "🔔 Notifiche")}</h3>
       <div class="inp"><span>${_t("lbl_servizio_notify_2", "Servizio notify")}</span><input data-ls="byd_notify" data-f="notify" style="width:110px"><span class="u"></span></div>
       <div class="inp"><span>${_t("lbl_preavviso_scadenze", "Preavviso scadenze")}</span><input data-ls="byd_preavviso" value="30"><span class="u">gg</span></div>

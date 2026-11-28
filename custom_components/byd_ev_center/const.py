@@ -96,6 +96,10 @@ DEFAULT_TAGLIANDO_INTERVALLO = 15000
 CONF_NOTIFY_SERVICE = "notify_service"
 CONF_NOTIFY_DAYS = "notify_days"
 CONF_NOTIFY_TEXTS = "notify_texts"
+CONF_NOTIFY_READY_TIME = "notify_ready_time"
+DEFAULT_NOTIFY_READY_TIME = "21:00"
+CONF_RESERVE_KM = "reserve_km"
+DEFAULT_RESERVE_KM = 50.0
 
 # cartella (sotto /config) dove export_data scrive i backup JSON
 EXPORT_DIR = "byd_ev_center_export"

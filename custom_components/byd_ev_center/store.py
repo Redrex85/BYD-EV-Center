@@ -30,6 +30,7 @@ class MateStore:
             "install": {},
             "schedule": {},
             "charge_session": None,
+            "shadow": {},
         }
 
     @staticmethod
@@ -77,6 +78,7 @@ class MateStore:
         self.data["scadenze"] = raw.get("scadenze", {}) if isinstance(raw.get("scadenze"), dict) else {}
         self.data["install"] = raw.get("install", {}) if isinstance(raw.get("install"), dict) else {}
         self.data["schedule"] = raw.get("schedule", {}) if isinstance(raw.get("schedule"), dict) else {}
+        self.data["shadow"] = raw.get("shadow", {}) if isinstance(raw.get("shadow"), dict) else {}
         # sessione di ricarica in corso: deve sopravvivere al riavvio, altrimenti la
         # ricarica non viene mai registrata (nessun record, energia persa)
         sess = raw.get("charge_session")
@@ -102,6 +104,7 @@ class MateStore:
             "install": self.data.get("install", {}),
             "schedule": self.data.get("schedule", {}),
             "charge_session": self.data.get("charge_session"),
+            "shadow": self.data.get("shadow", {}),
         }
 
     def save(self) -> None:
