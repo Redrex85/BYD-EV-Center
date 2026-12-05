@@ -18,7 +18,7 @@
  *   range_entity: sensor.battery_autonomy
  *   odometer_entity: sensor.mileage
  */
-const CARD_VER = "1.0.13-beta";
+const CARD_VER = "1.0.14-beta";
 let _cardVerChecked = false;
 
 class BydEvCenterCard extends HTMLElement {

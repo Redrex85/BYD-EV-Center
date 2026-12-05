@@ -20,7 +20,7 @@
  */
 
 /** Versione compilata: usata per l'auto-refresh quando l'integrazione viene aggiornata. */
-const BYD_VER = "1.0.13-beta";
+const BYD_VER = "1.0.14-beta";
 let _recVerChecked = false;
 /** timestamp del caricamento pagina: cache-busting della foto utente senza flicker */
 const _REC_PAGE_TS = Date.now();
@@ -269,6 +269,7 @@ const I18N = {
     nt_lb: "⚠️ Low battery",
     nt_sum: "📊 Daily summary",
     nt_dead: "🛡️ Deadlines",
+    nt_time_saved: "Time saved",
     nt_bal: "🏠 Home balancing",
     nt_sol: "☀️ Solar balancing",
     nt_gse_stop: "⛔ GSE stop",
@@ -569,6 +570,7 @@ const I18N = {
     nt_lb: "⚠️ Batterie faible",
     nt_sum: "📊 Résumé quotidien",
     nt_dead: "🛡️ Échéances",
+    nt_time_saved: "Heure enregistrée",
     nt_bal: "🏠 Équilibrage maison",
     nt_sol: "☀️ Équilibrage solaire",
     nt_gse_stop: "⛔ GSE arrêt",
@@ -878,6 +880,7 @@ const I18N = {
     nt_lb: "⚠️ Batería baja",
     nt_sum: "📊 Resumen diario",
     nt_dead: "🛡️ Vencimientos",
+    nt_time_saved: "Hora guardada",
     nt_bal: "🏠 Balance casa",
     nt_sol: "☀️ Balance solar",
     nt_gse_stop: "⛔ GSE parada",
@@ -1187,6 +1190,7 @@ const I18N = {
     nt_lb: "⚠️ Batterie schwach",
     nt_sum: "📊 Tageszusammenfassung",
     nt_dead: "🛡️ Fristen",
+    nt_time_saved: "Uhrzeit gespeichert",
     nt_bal: "🏠 Haus-Balancing",
     nt_sol: "☀️ Solar-Balancing",
     nt_gse_stop: "⛔ GSE Stopp",
@@ -3980,6 +3984,8 @@ class BydEvCenterPanel extends HTMLElement {
       case "t_stop": return S._tid("carica_orario_stop");
       case "t_low_start": return S._tid("promemoria_inizio");
       case "t_low_end": return S._tid("promemoria_fine");
+      case "t_sum": return S._tid("notify_summary_time");
+      case "t_dead": return S._tid("notify_scadenze_time");
       case "sel_tipo": return S._selid("filtro_tipo_ricarica");
       case "sel_periodo": return S._selid("filtro_periodo_ricariche");
       case "sel_mese": return S._selid("filtro_mese_ricariche");
@@ -4555,26 +4561,48 @@ class BydEvCenterPanel extends HTMLElement {
     const host = root.querySelector('[data-c="notif-switches"]');
     if (!host) return;
     const S = this;
+    // [switch, label, campo orario]: l'orario c'e' solo dove la notifica parte a
+    // un'ora fissa (riepilogo, scadenze). Avvio/fine ricarica e batteria bassa
+    // nascono da un evento: un orario non avrebbe senso.
     const rows = [
-      ["riepilogo_giornaliero", _t("nt_sum", "📊 Riepilogo giornaliero")],
-      ["notifica_avvio_ricarica", _t("nt_start", "⚡ Notifica avvio ricarica")],
-      ["notifica_fine_ricarica", _t("nt_end", "🔋 Notifica fine ricarica")],
-      ["promemoria_batteria_bassa", _t("nt_low", "⚠️ Promemoria batteria bassa")],
-      ["notifica_auto_pronta", _t("nts_ready", "🚗 Auto pronta")],
+      ["riepilogo_giornaliero", _t("nt_sum", "📊 Riepilogo giornaliero"), "t_sum"],
+      ["notify_dead", _t("nt_dead", "🛡️ Scadenze"), "t_dead"],
+      ["notifica_avvio_ricarica", _t("nt_start", "⚡ Notifica avvio ricarica"), null],
+      ["notifica_fine_ricarica", _t("nt_end", "🔋 Notifica fine ricarica"), null],
+      ["promemoria_batteria_bassa", _t("nt_low", "⚠️ Promemoria batteria bassa"), null],
+      ["notifica_auto_pronta", _t("nts_ready", "🚗 Auto pronta"), null],
     ];
-    const sig = rows.map(([k]) => S._swid(k)).join("|");
+    const sig = rows.map(([k, , tf]) => `${S._swid(k)}|${tf ? S._field(tf) : ""}`).join("|");
     if (host.dataset.sig !== sig) {
       host.dataset.sig = sig;
-      host.innerHTML = rows.map(([k, label]) => `<div class="row"><span>${label}</span><label class="switch"><input type="checkbox" data-ntsw="${_esc(S._swid(k))}"${k === "notifica_auto_pronta" ? ` data-nsw="sw_ready"` : ""}><span></span></label></div>`).join("");
+      host.innerHTML = rows.map(([k, label, tf]) =>
+        `<div class="row"><span>${label}</span><span style="display:flex;align-items:center;gap:10px">` +
+        (tf ? `<input type="time" data-time="${tf}" style="width:96px;padding:4px 6px;border-radius:8px;border:1px solid var(--line);background:var(--panel2);color:inherit">` : "") +
+        `<label class="switch"><input type="checkbox" data-ntsw="${_esc(S._swid(k))}"${k === "notifica_auto_pronta" ? ` data-nsw="sw_ready"` : ""}><span></span></label></span></div>`).join("");
       host.querySelectorAll("[data-ntsw]").forEach((el) => el.addEventListener("change", () =>
         S._call("switch", el.checked ? "turn_on" : "turn_off", { entity_id: el.dataset.ntsw },
           el.checked ? "🔔 Notifica attivata" : "🔕 Notifica disattivata")));
+      host.querySelectorAll("input[data-time]").forEach((inp) => {
+        inp.dataset.ent = S._field(inp.dataset.time);
+        inp.addEventListener("change", () => {
+          const eid = inp.dataset.ent;
+          if (!eid || !inp.value) return;
+          S._call("time", "set_value", { entity_id: eid, time: inp.value + ":00" },
+            "⏰ " + _t("nt_time_saved", "Orario salvato"));
+        });
+      });
     }
-    rows.forEach(([k]) => {
+    rows.forEach(([k, , tf]) => {
       const id = S._swid(k);
       const el = host.querySelector(`[data-ntsw="${id}"]`);
       const st = S._hass.states[id];
       if (el && st && el.getRootNode().activeElement !== el) el.checked = st.state === "on";
+      if (tf) {
+        const ti = host.querySelector(`input[data-time="${tf}"]`);
+        const tid = S._field(tf);
+        const tst = tid ? S._hass.states[tid] : null;
+        if (ti && tst && ti.getRootNode().activeElement !== ti) ti.value = String(tst.state).slice(0, 5);
+      }
     });
   }
   _drawAutoToggles(root) {

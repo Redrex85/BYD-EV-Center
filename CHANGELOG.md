@@ -1,3 +1,9 @@
+## 1.0.14-beta - Notifiche a orario affidabili
+
+- **Fix notifiche perse con auto ferma**: l'aggiornamento usciva in anticipo quando nessun dato cambiava, saltando i controlli a orario (riepilogo giornaliero, promemoria scadenze, avviso partenza). Ora il ciclo completo gira almeno una volta all'ora.
+- Orario regolabile per **Riepilogo giornaliero** e **Scadenze**: nuovo campo orario accanto allo switch nella pagina Automazioni (entit? `time` dedicate, il valore in opzioni resta solo il default).
+- Le automazioni che ricaricano l'integrazione partono **spente** di default.
+
 ## 1.0.13-beta - Porting 1.1.43-1.1.47 del riferimento
 
 - **Partenze apprese**: nuovi sensori `Uso Tipico` (km del giorno tipico,

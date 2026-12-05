@@ -150,6 +150,8 @@ DEFAULT_WB_START_W,
     DEFAULT_NOTIFY_DAYS,
     DEFAULT_RESERVE_KM,
     DEFAULT_NOTIFY_READY_TIME,
+    DEFAULT_NOTIFY_SCADENZE_TIME,
+    DEFAULT_NOTIFY_SUMMARY_TIME,
     DOMAIN,
     MANUFACTURER,
     TRIP_MIN_KM,
@@ -1319,6 +1321,10 @@ class BydMateCoordinator(DataUpdateCoordinator):
             # filtri ricariche: senza, l'early-exit restituiva la lista VECCHIA e
             # il filtro sembrava non funzionare (mese "Ottobre" -> usciva Settembre).
             self._filtri_sig(),
+            # ora corrente: le notifiche a orario (riepilogo, scadenze, avviso
+            # partenza) vivono DOPO l'early-exit. Con l'auto ferma e gli input
+            # identici non giravano mai -> notifiche perse.
+            now.strftime("%Y-%m-%dT%H"),
         )
         if self._last_inputs == _curr_inputs and not self.trip.active and not self.charge_session and self.data:
             # early-exit: MANCAVA persist() -> con auto ferma nessun input cambia,
@@ -3500,7 +3506,16 @@ class BydMateCoordinator(DataUpdateCoordinator):
         Gira a ogni ciclo (lo store è la fonte di verità): così HA non può riaccenderle
         al refresh/riavvio/update.
         """
-        saved = self.store.data.get("auto_states") or {}
+        saved = self.store.data.setdefault("auto_states", {})
+        # le automazioni che ricaricano l'integrazione partono SPENTE: un reload
+        # a metà notte/mezzogiorno non deve essere il comportamento di base.
+        seeded = False
+        for st in self.hass.states.async_all("automation"):
+            if "reload" in st.entity_id and st.entity_id not in saved:
+                saved[st.entity_id] = "off"
+                seeded = True
+        if seeded:
+            self.persist(force=True)
         for eid, stt in saved.items():
             if stt not in ("on", "off"):
                 continue
@@ -3544,6 +3559,10 @@ class BydMateCoordinator(DataUpdateCoordinator):
     async def _check_notifications(self, scadenze: list[dict], oggi) -> None:
         """Invia una notifica al giorno se una scadenza rientra nel preavviso."""
         if not self.notify_service or not scadenze or not self._switch_on("notify_dead"):
+            return
+        # invio a partire dall'ora scelta (default 00:00 = al primo ciclo dopo mezzanotte)
+        if oggi.strftime("%H:%M") < self._setting_time("notify_scadenze_time",
+                                                       DEFAULT_NOTIFY_SCADENZE_TIME):
             return
         counters = self.store.data["counters"]
         today_key = oggi.strftime("%Y-%m-%d")
@@ -3724,10 +3743,11 @@ class BydMateCoordinator(DataUpdateCoordinator):
         return False
 
     async def _check_daily_summary(self, oggi: datetime, data: dict | None = None) -> None:
-        """Riepilogo giornaliero: una notifica al giorno, dopo le 21."""
+        """Riepilogo giornaliero: una notifica al giorno dall'ora scelta (switch notify_daily)."""
         if not self.notify_service or not self._switch_on("notify_daily"):
             return
-        if oggi.hour < 21:
+        if oggi.strftime("%H:%M") < self._setting_time("notify_summary_time",
+                                                       DEFAULT_NOTIFY_SUMMARY_TIME):
             return
         today = oggi.strftime("%Y-%m-%d")
         counters = self.store.data.setdefault("counters", {})
