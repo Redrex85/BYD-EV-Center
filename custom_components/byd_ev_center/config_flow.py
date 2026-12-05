@@ -632,6 +632,8 @@ def _settings_schema(defaults: dict[str, Any], lang: str = "it") -> vol.Schema:
         vol.Required("prices"): section(vol.Schema({
             vol.Required(CONF_PRICE_HOME, default=defaults.get(CONF_PRICE_HOME, DEFAULT_PRICE_HOME)): NumberSelector(
                 NumberSelectorConfig(min=0, max=10, step=0.001, unit_of_measurement="€/kWh", mode=NumberSelectorMode.BOX)),
+            vol.Optional(CONF_PRICE_HOME_ENTITY, description={"suggested_value": defaults.get(CONF_PRICE_HOME_ENTITY)}): EntitySelector(
+                EntitySelectorConfig(domain=["sensor", "number", "input_number"])),
             vol.Required(CONF_PRICE_PUBLIC, default=defaults.get(CONF_PRICE_PUBLIC, DEFAULT_PRICE_PUBLIC)): NumberSelector(
                 NumberSelectorConfig(min=0, max=10, step=0.001, unit_of_measurement="€/kWh", mode=NumberSelectorMode.BOX)),
             vol.Required(CONF_PRICE_SOLAR, default=defaults.get(CONF_PRICE_SOLAR, DEFAULT_PRICE_SOLAR)): NumberSelector(

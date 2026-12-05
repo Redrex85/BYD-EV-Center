@@ -1,3 +1,11 @@
+## 1.0.15-beta - - **Prezzo casa live (opzionale)**: nuovo campo `Sensore prezzo energia casa` in Configura → Prezzi energia. Se configurato, il pannello usa il valore in tempo reale al posto del prezzo fisso per i costi e il risparmio.
+- **Fix grafico che sparisce**: le card ApexCharts (km, wallbox) vengono ricreate quando il pannello ricostruisce la shadow DOM, invece di restare agganciate a un elemento rimosso.
+- **Pagina «Pronto per partire»**: nuova vista con stato/apprendimento del giorno tipico, settimana tipo, prossima partenza, kWh mancanti, SoC target, avvisi serali/carica ora, spina e modalità shadow.
+- **Doppio emoji rimosso** dalla voce di menu.
+
+Porting Renault 1.2.1-beta e 1.2.2-beta.
+
+
 ## 1.0.14-beta - Notifiche a orario affidabili
 
 - **Fix notifiche perse con auto ferma**: l'aggiornamento usciva in anticipo quando nessun dato cambiava, saltando i controlli a orario (riepilogo giornaliero, promemoria scadenze, avviso partenza). Ora il ciclo completo gira almeno una volta all'ora.
