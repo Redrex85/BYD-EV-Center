@@ -125,7 +125,7 @@ Dai un nome breve all'auto (es. `Dolphin Surf`) — diventa il prefisso di tutte
 
 > 🔍 **Rilevamento automatico**: le entità vengono cercate per `translation_key` nella entity registry, non per nome. Se un campo resta vuoto puoi comunque sceglierlo a mano dalla lista.
 
-> 🛣️ **Chilometri all'attivazione**: da dove parte il confronto "da installazione". `0` = dal **giorno in cui installi l'integrazione**; `1` = dall'**inizio della vita dell'auto** (km 0); auto **usata** → metti i **km alla data d'acquisto**.
+> 🛣️ **Chilometri all'attivazione**: da dove parte il confronto "da installazione". `0` = dall'**inizio della vita dell'auto** (km 0: conta tutti i km); `1` = dal **giorno in cui installi l'integrazione** (odometro catturato in automatico); auto **usata** → metti i **km alla data d'acquisto** (`≥100`).
 
 ### 2️⃣ La wallbox e le impostazioni
 
@@ -397,7 +397,7 @@ Give the car a short name (e.g. `Dolphin Surf`) — it becomes the prefix of eve
 
 > 🔍 **Auto-detection**: entities are matched by `translation_key` in the entity registry, not by name. If a field stays empty you can always pick it manually from the list.
 
-> 🛣️ **Kilometres at activation**: where the "since install" comparison starts. `0` = from the **day you install the integration**; `1` = from the **car's birth** (km 0); **used** car → set the **km at the purchase date**.
+> 🛣️ **Kilometres at activation**: where the "since install" comparison starts. `0` = from the **car's first day** (km 0: counts all km); `1` = from the **day you install the integration** (odometer captured automatically); **used** car → set the **km at the purchase date** (`≥100`).
 
 ### 2️⃣ The wallbox and settings
 
