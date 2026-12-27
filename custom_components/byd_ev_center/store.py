@@ -31,6 +31,7 @@ class MateStore:
             "schedule": {},
             "charge_session": None,
             "shadow": {},
+            "migrations": {},
         }
 
     @staticmethod
@@ -79,6 +80,7 @@ class MateStore:
         self.data["install"] = raw.get("install", {}) if isinstance(raw.get("install"), dict) else {}
         self.data["schedule"] = raw.get("schedule", {}) if isinstance(raw.get("schedule"), dict) else {}
         self.data["shadow"] = raw.get("shadow", {}) if isinstance(raw.get("shadow"), dict) else {}
+        self.data["migrations"] = raw.get("migrations", {}) if isinstance(raw.get("migrations"), dict) else {}
         # sessione di ricarica in corso: deve sopravvivere al riavvio, altrimenti la
         # ricarica non viene mai registrata (nessun record, energia persa)
         sess = raw.get("charge_session")
@@ -105,6 +107,8 @@ class MateStore:
             "schedule": self.data.get("schedule", {}),
             "charge_session": self.data.get("charge_session"),
             "shadow": self.data.get("shadow", {}),
+            # flag di migrazione una-tantum (es. riparazione costi casa)
+            "migrations": self.data.get("migrations", {}),
         }
 
     def save(self) -> None:

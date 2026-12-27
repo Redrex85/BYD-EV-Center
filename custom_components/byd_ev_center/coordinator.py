@@ -762,10 +762,13 @@ class BydMateCoordinator(DataUpdateCoordinator):
         self.cost_total = 0.0
         # --- batteria % e kWh carica/scarica ------------------------------------
         self.pct_daily = {"up": DeltaMeter("up"), "down": DeltaMeter("down")}
-        # --- vampire drain: riferimento per il calo "lento" da fermo --------------
-        self._vamp_prev_batt: float | None = None
-        self._vamp_prev_ts: float | None = None
-        self._vamp_prev_odo: float | None = None
+        # --- vampire drain: riferimento del SoC da FERMO -------------------------
+        # Non si aggiorna a ogni poll: il cloud comunica il livello solo alla
+        # riaccensione, quindi il calo va misurato dall'ultimo SoC noto da fermo
+        # (o dall'ultima variazione) fino alla lettura successiva.
+        self._vamp_ref_batt: float | None = None
+        self._vamp_ref_ts: float | None = None
+        self._vamp_ref_odo: float | None = None
         self.kwh_meters: dict[str, dict[str, DeltaMeter]] = {
             p: {"up": DeltaMeter("up"), "down": DeltaMeter("down")} for p in PERIODS
         }
@@ -866,12 +869,22 @@ class BydMateCoordinator(DataUpdateCoordinator):
             # un viaggio non sopravvive al riavvio: evita "in movimento" fantasma
             self.trip.active = False
         self.today_rec = counters.get("today_rec") or {}
+        _vamp_ref = counters.get("vamp_ref") if isinstance(counters.get("vamp_ref"), dict) else {}
+        _vb = _f(_vamp_ref.get("batt"), 0.0)
+        _vts = _f(_vamp_ref.get("ts"), 0.0)
+        if 0 < _vb <= 100 and _vts > 0:
+            self._vamp_ref_batt = _vb
+            self._vamp_ref_ts = _vts
+            self._vamp_ref_odo = _f(_vamp_ref.get("odo"), None)
 
     async def _async_save_on_stop(self, event) -> None:  # noqa: ARG002
         # salvataggio atomico sincrono allo shutdown
         try:
             c: dict[str, Any] = {"cost_total": round(self.cost_total, 4),
-                                 "trip": self.trip.dump(), "today_rec": self.today_rec}
+                                 "trip": self.trip.dump(), "today_rec": self.today_rec,
+                                 "vamp_ref": {"batt": self._vamp_ref_batt,
+                                              "ts": self._vamp_ref_ts,
+                                              "odo": self._vamp_ref_odo}}
             for p in PERIODS:
                 c[f"km_{p}"] = self.km_meters[p].to_dict()
                 c[f"wb_{p}"] = self.wb_meters[p].to_dict()
@@ -900,7 +913,10 @@ class BydMateCoordinator(DataUpdateCoordinator):
             self._last_inputs = None
         self._last_save = now
         c: dict[str, Any] = {"cost_total": round(self.cost_total, 4),
-                             "trip": self.trip.dump(), "today_rec": self.today_rec}
+                             "trip": self.trip.dump(), "today_rec": self.today_rec,
+                             "vamp_ref": {"batt": self._vamp_ref_batt,
+                                          "ts": self._vamp_ref_ts,
+                                          "odo": self._vamp_ref_odo}}
         for p in PERIODS:
             c[f"km_{p}"] = self.km_meters[p].to_dict()
             c[f"wb_{p}"] = self.wb_meters[p].to_dict()
@@ -962,6 +978,103 @@ class BydMateCoordinator(DataUpdateCoordinator):
         self.price_solar = self._setting_num("price_solar", self._cfg_price_solar)
         self.assicurazione_costo = self._setting_num("assic_costo", self.assicurazione_costo)
         self.trip.capacity_kwh = self._eff_capacity()
+
+    def _vamp_drop(self, battery: float, odometer: float,
+                   now_ts: float) -> tuple[float, float, float] | None:
+        """Calo di SoC da fermo dall'ultimo riferimento (lento e odometro fermo).
+
+        Ritorna (drop, t0, t1) se il calo e' plausibile come vampire drain.
+        Il riferimento non si sposta a ogni poll: il cloud comunica il livello
+        solo alla riaccensione, quindi il calo va misurato sull'intera sosta.
+        """
+        if not (0 < _f(battery) <= 100) or odometer is None:
+            return None
+        ref = self._vamp_ref_batt
+        ref_ts = self._vamp_ref_ts
+        if ref is None or ref_ts is None:
+            return None
+        ref_odo = self._vamp_ref_odo
+        drop = round(ref - _f(battery), 2)
+        same_odo = ref_odo is None or abs(_f(odometer) - _f(ref_odo)) <= 0.05
+        dt_h = max(now_ts - ref_ts, 0.0) / 3600.0
+        if drop > 0 and same_odo and dt_h > 0 and drop / dt_h < VAMP_RATE_MAX:
+            self._vamp_ref_batt = _f(battery)
+            self._vamp_ref_ts = now_ts
+            self._vamp_ref_odo = _f(odometer)
+            return drop, ref_ts, now_ts
+        if drop != 0 or not same_odo:
+            # nuovo valore (o auto ripartita): il riferimento riparte da qui
+            self._vamp_ref_batt = _f(battery)
+            self._vamp_ref_ts = now_ts
+            self._vamp_ref_odo = _f(odometer)
+        return None
+
+    def _add_drain(self, drop: float, t0: float, t1: float, now: datetime) -> None:
+        """Distribuisce il calo di SoC da fermo sui giorni toccati dall'intervallo."""
+        if drop <= 0:
+            return
+        tz = now.tzinfo
+        start = datetime.fromtimestamp(min(t0, t1), tz)
+        end = datetime.fromtimestamp(max(t0, t1), tz)
+        today_key = now.strftime("%Y-%m-%d")
+        total = max((end - start).total_seconds(), 0.0)
+        shares: dict[str, float] = {}
+        if total <= 0:
+            shares[today_key] = drop
+        else:
+            cur = start.date()
+            last = end.date()
+            while cur <= last:
+                day_start = datetime(cur.year, cur.month, cur.day, tzinfo=tz)
+                day_end = day_start + timedelta(days=1)
+                sec = max((min(end, day_end) - max(start, day_start)).total_seconds(), 0.0)
+                if sec > 0:
+                    shares[cur.isoformat()] = drop * sec / total
+                cur += timedelta(days=1)
+        for day, val in shares.items():
+            if val <= 0:
+                continue
+            if day == today_key:
+                self.today_rec["vamp"] = round(_f(self.today_rec.get("vamp")) + val, 2)
+                continue
+            row = next((r for r in self.store.data["daily"]
+                        if str(r.get("data", "")) == day), None)
+            if row is None:
+                row = {"data": day, "km": 0.0, "kwh": 0.0, "pct": 0.0,
+                       "eff": 0.0, "vamp": 0.0, "drain": 0.0}
+                self.store.data["daily"].append(row)
+            base = _f(row.get("vamp"), _f(row.get("drain")))
+            row["vamp"] = round(base + val, 2)
+            row["drain"] = round(row["vamp"], 1)
+
+    def _repair_home_costs(self) -> None:
+        """Ripara una tantum i costi a 0 delle ricariche Casa creati senza pinza rete.
+
+        Il costo campione per campione trattava tutto come fotovoltaico (0 €) se
+        `balance_grid_sensor` non era mappato: le ricariche a casa risultavano
+        gratuite. Con la pinza mappata lo split resta com'e'.
+        """
+        if self.balance_grid_sensor or "number.price_home" not in self.setting_ids:
+            return
+        flags = self.store.data.setdefault("migrations", {})
+        if flags.get("home_split_costs"):
+            return
+        prezzo = self._home_price()
+        if prezzo <= 0:
+            return
+        touched = False
+        for c in self.store.data["charges"]:
+            if (str(c.get("tipo") or "") == "Casa"
+                    and _f(c.get("costo")) <= 0 and _f(c.get("kwh")) > 0
+                    and (_f(c.get("soc_end")) > 0 or _f(c.get("soc_start")) > 0)):
+                c["costo"] = round(_f(c.get("kwh")) * prezzo, 2)
+                touched = True
+        flags["home_split_costs"] = True
+        if touched:
+            self.cost_total = round(
+                sum(_f(c.get("costo")) for c in self.store.data["charges"]), 2)
+            self._last_inputs = None
+        self.persist(force=True)
 
     def _eff_capacity(self) -> float:
         """Capacità EFFETTIVA = capacità nominale × SOH ufficiale (es. 60 × 0,94 = 56,4 kWh).
@@ -1320,6 +1433,7 @@ class BydMateCoordinator(DataUpdateCoordinator):
         plug_ours = self._plug_connected() is not False
 
         self._apply_number_settings()
+        self._repair_home_costs()
 
         # P1-3: early-exit se nulla è cambiato e nessun trip/carica attivi
         _curr_inputs = (
@@ -1431,6 +1545,9 @@ class BydMateCoordinator(DataUpdateCoordinator):
 
         # --- viaggi --------------------------------------------------------------
         now_wall = now.timestamp()
+        # calo da fermo prima di aprire il viaggio: il cloud aggiorna il SoC
+        # quando si riaccende, nello stesso campione in cui parte il viaggio
+        _vamp_credit = self._vamp_drop(battery, odometer, now_wall)
         now_mono = __import__("time").monotonic()
         trip_opened = False
         closed_trip = None
@@ -1444,6 +1561,9 @@ class BydMateCoordinator(DataUpdateCoordinator):
                 lon = _st.attributes.get("longitude")
         opened, _ = self.trip.tick(odometer, battery, location, eff_kwh_100, now_wall, now_mono, lat, lon)
         trip_opened = opened
+        if opened and _vamp_credit:
+            # il calo da fermo non e' consumo del viaggio appena iniziato
+            self.trip.battery_start = max(0.0, self.trip.battery_start - _vamp_credit[0])
         # chiusura per zona di partenza: l'auto e' tornata da dove e' partita.
         # Serve perche' il GPS in casa fluttua oltre la soglia di moved_gps (55 m) e
         # tiene sveglio il timeout -> il viaggio restava aperto per sempre.
@@ -1550,10 +1670,17 @@ class BydMateCoordinator(DataUpdateCoordinator):
             _sample_rete = _sample_kwh  # pubblica o senza sensore rete: si paga tutto
             if str(self.charge_session.get("zone", "")).lower() == "home" and wb_power > 0:
                 _wb_w = wb_power * 1000.0
-                _rete_w = min(_wb_w, max(self._grid_import_w(), 0.0))
-                _non_rete = max(_wb_w - _rete_w, 0.0)
-                _bat_w = min(_non_rete, self._battery_discharge_w())
-                _fv_w = _non_rete - _bat_w
+                _grid_ent = self.balance_grid_sensor
+                _grid_st = self.hass.states.get(_grid_ent) if _grid_ent else None
+                if (_grid_st is not None
+                        and _grid_st.state not in (STATE_UNKNOWN, STATE_UNAVAILABLE)):
+                    _rete_w = min(_wb_w, max(self._grid_import_w(), 0.0))
+                    _non_rete = max(_wb_w - _rete_w, 0.0)
+                    _bat_w = min(_non_rete, self._battery_discharge_w())
+                    _fv_w = _non_rete - _bat_w
+                else:
+                    # senza lettura rete valida si paga tutto (niente FV gratis)
+                    _rete_w, _bat_w, _fv_w = _wb_w, 0.0, 0.0
                 _sample_rete = _rete_w * _dt_h / 1000.0
                 self.charge_session["rete_accum"] = round(
                     _f(self.charge_session.get("rete_accum")) + _sample_rete, 4)
@@ -1594,6 +1721,31 @@ class BydMateCoordinator(DataUpdateCoordinator):
                 self._charge_idle_since = self._charge_idle_since or time.time()
                 if time.time() - self._charge_idle_since > CHARGE_STOP_CLOSE_S:
                     finished_charge = self._finalize_charge(location, battery)
+
+        # riferimento vampire: si azzera durante guida/ricarica e riparte da fermo
+        # con il SoC effettivo (per il cloud e' l'ultimo valore noto)
+        _parked_now = (not self.trip.active and self.charge_session is None
+                       and not charging)
+        _vamp_reset = bool(trip_opened or closed_trip is not None
+                           or finished_charge is not None)
+        if not _parked_now:
+            self._vamp_ref_batt = None
+            self._vamp_ref_ts = None
+            self._vamp_ref_odo = None
+        elif _vamp_reset or self._vamp_ref_batt is None:
+            _vb = _f(battery) if 0 < _f(battery) <= 100 else 0.0
+            if not _vb and finished_charge is not None:
+                _vb = _f(finished_charge.get("soc_end"))
+            if not _vb and closed_trip is not None:
+                _vb = _f(closed_trip.get("batteria_fine"))
+            if 0 < _vb <= 100:
+                self._vamp_ref_batt = _vb
+                self._vamp_ref_ts = now_wall
+                self._vamp_ref_odo = odometer
+            else:
+                self._vamp_ref_batt = None
+                self._vamp_ref_ts = None
+                self._vamp_ref_odo = None
 
         # copia della sessione nello store: se HA si riavvia a ricarica in corso,
         # il record si chiude al riavvio successivo invece di sparire
@@ -1652,21 +1804,11 @@ class BydMateCoordinator(DataUpdateCoordinator):
         # perche' il cloud BYD riporta l'odometro solo a fine tratta.
         _soc_end = (round(_f(battery), 1) if 0 < _f(battery) <= 100
                     else self.today_rec.get("soc_end"))
-        # --- vampire drain: calo LENTO di SoC mentre l'auto non e' in carica --------
-        # Guida = calo veloce (e odometro che si muove); stand-by = calo lento.
-        # Non usa i viaggi: il loro delta a volte sbaglia. Solo delta batteria.
-        _now_ts = time.time()
-        if 0 < _f(battery) <= 100:
-            if (self._vamp_prev_batt is not None and self._vamp_prev_ts is not None
-                    and not charging and not self.trip.active
-                    and odometer is not None and odometer == self._vamp_prev_odo):
-                _dt_h = (_now_ts - self._vamp_prev_ts) / 3600.0
-                _drop = self._vamp_prev_batt - _f(battery)
-                if _drop > 0 and 0 < _dt_h <= 24.0 and _drop / _dt_h < VAMP_RATE_MAX:
-                    self.today_rec["vamp"] = round(_f(self.today_rec.get("vamp")) + _drop, 2)
-            self._vamp_prev_batt = _f(battery)
-            self._vamp_prev_ts = _now_ts
-            self._vamp_prev_odo = odometer
+        # --- vampire drain: calo LENTO di SoC da fermo, anche differito ----------
+        # Misurato in _vamp_drop sull'intera sosta: il cloud comunica il livello
+        # solo quando si riaccende, quindi il delta arriva in blocco al risveglio.
+        if _vamp_credit:
+            self._add_drain(_vamp_credit[0], _vamp_credit[1], _vamp_credit[2], now)
         _vamp_oggi = round(_f(self.today_rec.get("vamp")), 1)
         self.today_rec.update({
             "km": round(km_oggi, 1),
@@ -1715,12 +1857,8 @@ class BydMateCoordinator(DataUpdateCoordinator):
         self._refresh_departures()
 
         # --- stime ricarica ---------------------------------------------------------
-        # target: se la carica programmata è attiva uso il SUO SoC (quello dell'automazione),
-        # altrimenti l'obiettivo generale. Prima erano due valori diversi e la stima sbagliava.
+        # target unico: l'obiettivo generale (number.*_obiettivo_ricarica)
         target = self.target_soc
-        _sc_prog = (self.store.data.get("schedule", {}) or {}).get("ricarica") or {}
-        if _sc_prog.get("attivo") and _sc_prog.get("soc"):
-            target = _f(_sc_prog.get("soc"), target)
         needed_pct = max(target - battery, 0.0)
         needed_kwh = needed_pct * self.capacity / 100.0
         minutes_left = 0
@@ -3291,7 +3429,8 @@ class BydMateCoordinator(DataUpdateCoordinator):
                 c["note"] = str(fields["descrizione"] or "").strip()
             if "durata_min" in fields:
                 c["durata_min"] = max(0, int(_f(fields["durata_min"])))
-                _dur = _f(c["durata_min"])
+            if "kwh" in fields or "durata_min" in fields:
+                _dur = _f(c.get("durata_min"))
                 if _dur > 0 and _f(c.get("kwh")) > 0:
                     c["potenza_media_kw"] = round(_f(c["kwh"]) / (_dur / 60), 2)
             if fields.get("quando"):
@@ -3299,7 +3438,11 @@ class BydMateCoordinator(DataUpdateCoordinator):
                 if q is not None:
                     c["data"] = q.strftime("%Y-%m-%d")
                     c["ora_inizio"] = q.strftime("%H:%M")
-                    c["ora_fine"] = q.strftime("%H:%M")
+                    _dur = _f(c.get("durata_min"))
+                    if _dur > 0:
+                        c["ora_fine"] = (q + timedelta(minutes=int(_dur))).strftime("%H:%M")
+                    else:
+                        c["ora_fine"] = q.strftime("%H:%M")
             self.cost_total = round(
                 sum(_f(x.get("costo")) for x in self.store.data["charges"]), 2)
             self.persist(force=True)
@@ -3441,7 +3584,10 @@ class BydMateCoordinator(DataUpdateCoordinator):
         """Crea/aggiorna l'automazione di schedulazione ricarica o clima."""
         self.store.data.setdefault("schedule", {})[tipo] = {
             "attivo": bool(attivo), "inizio": str(inizio), "fine": str(fine),
-            "soc": int(soc or 0), "modo": str(modo), "temperatura": int(temperatura or 0),
+            # per la ricarica il SoC resta allineato all'obiettivo generale
+            "soc": (int(round(self._setting_num("target", self.target_soc)))
+                    if tipo == "ricarica" else int(soc or 0)),
+            "modo": str(modo), "temperatura": int(temperatura or 0),
             "giorni": list(giorni or []),
         }
         self.persist(force=True)
@@ -3983,7 +4129,7 @@ class BydMateCoordinator(DataUpdateCoordinator):
             "charge_start_time", self.charge_start_time)
         fine = str(sc.get("fine") or "") or self._setting_time(
             "charge_stop_time", self.charge_stop_time)
-        target = _f(sc.get("soc"), 0.0) or self._setting_num("charge_stop_soc", self.charge_stop_soc)
+        target = self.target_soc
         if battery is None or battery >= target:
             return False
         return _in_window(dt_util.now().strftime("%H:%M"), avvio, fine)
@@ -4208,13 +4354,12 @@ class BydMateCoordinator(DataUpdateCoordinator):
         hhmm = now.strftime("%H:%M")
 
         mode = self._setting_opt("charge_sched_mode", self.charge_sched_mode)
-        # SoC/orari di stop: quelli dell'AUTOMAZIONE salvata (vista Automazioni) hanno
-        # priorità sui default del wizard — altrimenti l'orario scelto dall'utente si perdeva.
+        # Orari dalla programmazione salvata (vista Automazioni), altrimenti default;
+        # il SoC obiettivo e' SEMPRE quello generale (number.*_obiettivo_ricarica).
         _sc_prog = (self.store.data.get("schedule", {}) or {}).get("ricarica") or {}
         avvio_ora_s = str(_sc_prog.get("inizio") or "") or self._setting_time("charge_start_time", self.charge_start_time)
         stop_ora_s = str(_sc_prog.get("fine") or "") or self._setting_time("charge_stop_time", self.charge_stop_time)
-        stop_soc = self._setting_num("charge_stop_soc", self.charge_stop_soc)
-        stop_target = _f(_sc_prog.get("soc"), 0.0) or stop_soc
+        target = self.target_soc
 
         # avvio E fermo sono gestiti QUI (niente più automazioni in automations.yaml)
         counters = self.store.data["counters"]
@@ -4231,10 +4376,10 @@ class BydMateCoordinator(DataUpdateCoordinator):
                 await self._press_start()
             # stop: fuori dalla finestra OPPURE SoC obiettivo raggiunto
             # (prima il SoC veniva ignorato: la carica proseguiva oltre il 70%)
-            if charging and (not in_window or battery >= stop_target):
+            if charging and (not in_window or battery >= target):
                 await self._wb_charge(False, battery)
         else:  # percentuale
-            if charging and battery >= min(stop_soc, stop_target):
+            if charging and battery >= target:
                 await self._wb_charge(False, battery)
 
     async def _press_start(self) -> None:

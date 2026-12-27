@@ -1,3 +1,14 @@
+## 1.0.13 - Obiettivo ricarica unico, wallbox, ricariche, multi-auto e vampire drain
+
+- **Obiettivo di ricarica unico**: fermo carica, stime e ripresa GSE usano sempre `number.*_obiettivo_ricarica`; la programmazione non ha più un SoC separato (come Renault 1.2.6-beta4).
+- **Corrente e tensione wallbox configurabili**: nuovi campi opzionali in Configura → Wallbox, con override `wallbox_current`/`wallbox_voltage` per il pannello (issue Renault #24).
+- **Tabella ricariche**: kWh e potenza media mostrati con le unità giuste (kWh/kW) invece della valuta; la modifica di una ricarica conserva l'ora originale quando cambia solo la data; `update_charge` ricalcola `ora_fine` e potenza media.
+- **Costi casa senza pinza rete**: senza un sensore di rete valido si paga tutto (niente fotovoltaico gratis) e riparazione una tantum delle ricariche Casa rimaste a 0 € (`_repair_home_costs`).
+- **Multi-auto**: la card riceve l'`entry_id` e il registro entità risolve solo le entità della propria auto (niente più entità dell'altra vettura).
+- **Vampire drain**: riferimento SoC da fermo stabile, calo differito alla riaccensione distribuito sui giorni toccati, sottratto dal viaggio appena aperto e persistito (`vamp_ref`).
+
+Porting Renault 1.2.6-beta4 e 1.2.6-beta5.
+
 ## 1.0.16-beta - Avvio carica all'orario scelto e costo con tariffe dinamiche
 
 - **Avvio della ricarica programmata all'orario scelto**: l'early-exit del ciclo è orario ma gli orari scelti sono al minuto: se il primo poll dell'ora cadeva prima dell'orario (23:02 contro 23:05) la ricarica non partiva affatto. Programmazione e riepilogo ora girano anche nei cicli saltati (azioni idempotenti via contatori `sched_start_*`/`last_summary`).
