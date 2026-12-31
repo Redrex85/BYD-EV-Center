@@ -1,10 +1,10 @@
 # ============================================================
 #  BYD EV CENTER — PANORAMICA
 # ============================================================
-# Richiede la CARD DEDICATA (copiata automaticamente dall'integrazione
-# in /config/www/byd-ev-center/): registra la risorsa una volta sola:
+# Richiede la CARD DEDICATA, servita e registrata dall'integrazione.
+# Solo se manca fra le risorse, aggiungila a mano:
 #   Impostazioni → Dashboard → ⋮ → Risorse → +
-#   URL: /local/byd-ev-center/byd-ev-center-card.js   (Javascript)
+#   URL: /byd_ev_center/www/byd-ev-center-card.js   (Javascript)
 # Card opzionali per i grafici (HACS → Frontend):
 #   - apexcharts-card   (grafico km + consumi)
 #   - mini-graph-card   (potenza wallbox)

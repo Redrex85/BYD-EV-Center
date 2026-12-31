@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 import logging
-from datetime import datetime
 from typing import Any
 
 from homeassistant.components.sensor import (
@@ -14,6 +13,7 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
+from homeassistant.util import dt as dt_util
 
 from .const import (
     CONF_BYD_BATTERY_POWER,
@@ -33,10 +33,11 @@ from .const import (
     CONF_BYD_VEHICLE_STATE,
     CONF_BYD_VIN,
     CONF_BYD_WINDOWS,
+    CONF_PLUG_ENTITY,
     CONF_WALLBOX_ENABLED,
     DOMAIN,
 )
-from .coordinator import PERIODS, BydMateCoordinator, _f
+from .coordinator import PERIODS, BydMateCoordinator, _f, next_deadline
 from .departures import next_departure, summary as departures_summary
 from .shadow import ShadowLog
 from .byd_sources import resolve_model
@@ -145,6 +146,7 @@ async def async_setup_entry(
         BydTemperaturaAbitacolo(coordinator, name),
         BydTemperaturaEsterna(coordinator, name),
         BydPressioniPneumatici(coordinator, name),
+        CaricaIntelligente(coordinator, name),
     ]
 
     for p in PERIODS:
@@ -180,6 +182,17 @@ async def async_setup_entry(
     async_add_entities(entities)
 
 
+def _no_gps(record: dict) -> dict:
+    """Copia di un record senza coordinate: gli attributi li legge ogni utente di HA.
+
+    Le coordinate restano nello store e nell'export (solo amministratori).
+    """
+    out = {k: v for k, v in record.items() if not k.startswith("gps")}
+    if "_split_parts" in out:
+        out["_split_parts"] = [_no_gps(p) for p in out["_split_parts"]]
+    return out
+
+
 class MateSensor(CoordinatorEntity[BydMateCoordinator], SensorEntity):
     """Base comune."""
 
@@ -196,6 +209,10 @@ class MateSensor(CoordinatorEntity[BydMateCoordinator], SensorEntity):
         "ultimi_7_giorni", "ultimi_30_giorni", "ultimi_90_giorni",
         # report generale (tabelle)
         "generale", "settimanale", "mensile", "solare", "anno", "anno_corrente",
+        # elenchi e configurazione (oltre 16 KB il recorder scarta tutto)
+        "items_all", "pos_history", "settimana", "schedule", "notify_texts", "zone_prices",
+        # carica intelligente
+        "piano", "ore", "registro",
     })
 
     def __init__(self, coordinator: BydMateCoordinator, name: str) -> None:
@@ -220,7 +237,8 @@ class EffKmPerKwh(MateSensor):
 
     @property
     def native_value(self):
-        return self.coordinator.data.get("eff_km_per_kwh")
+        # 0 = autonomia o SoC mai letti: "unknown", come per kWh/100km
+        return self.coordinator.data.get("eff_km_per_kwh") or None
 
 
 class EffKwh100(MateSensor):
@@ -633,7 +651,6 @@ class UltimoTrip(MateSensor):
             "kwh_per_100km": ultimo.get("kwh_per_100km"),
             "costo_stimato": ultimo.get("costo_stimato"),
             "carica_precedente": ultimo.get("carica_precedente"),
-            "gps_arrivo": ultimo.get("gps_arrivo"),
             "verifica": ultimo.get("verifica"),
             "zona_partenza": ultimo.get("zona_partenza"),
             "zona_arrivo": ultimo.get("zona_arrivo"),
@@ -718,7 +735,7 @@ class ViaggiRecenti(MateSensor):
 
     @property
     def extra_state_attributes(self):
-        return {"trips": self.coordinator.data["trips_recent"],
+        return {"trips": [_no_gps(t) for t in self.coordinator.data["trips_recent"]],
                 "consumi_temp": self.coordinator.data.get("consumi_temp", []),
                 "pos_history": self.coordinator.data.get("pos_history", [])}
 
@@ -929,7 +946,7 @@ class KwhTotaliConsumati(MateSensor):
         eff = self.coordinator.data.get("eff_km_per_kwh") or 0
         if eff > 0 and odometer > 0:
             return round(odometer / eff, 1)
-        return 0.0
+        return None  # dati mai letti: un TOTAL a 0 sporca le statistiche
 
 
 class PercPer100km(MateSensor):
@@ -957,7 +974,8 @@ class PercPer100km(MateSensor):
         perc = abs(self.coordinator.data["pct_daily"]["down"]["value"])
         if km > 0 and perc > 0:
             return round(perc / km * 100, 1)
-        return 0.0
+        # batteria mai letta: valore sconosciuto, non zero
+        return None if self.coordinator.data.get("battery_kwh") is None else 0.0
 
 
 # ------------------------------------------------------- archivi / liste / report
@@ -983,7 +1001,7 @@ class ArchivioViaggi(MateSensor):
             reverse=True,
         )
         # 1000 trips per annuale (~150KB), storico completo via servizio export_trips_csv
-        return {"trips": trips[:600], "total": len(trips)}
+        return {"trips": [_no_gps(t) for t in trips[:600]], "total": len(trips)}
 
 
 class ListaRicariche(MateSensor):
@@ -1004,9 +1022,9 @@ class ListaRicariche(MateSensor):
     def extra_state_attributes(self):
         cf = self.coordinator.data["charges_filtered"]
         return {
-            "items": cf["items"][:30],
+            "items": [_no_gps(c) for c in cf["items"][:30]],
             # elenco completo per il calendario (non filtrato dai select)
-            "items_all": self.coordinator.data.get("charges_all", []),
+            "items_all": [_no_gps(c) for c in self.coordinator.data.get("charges_all", [])],
             "total": cf["n"],
             "tipo": cf["tipo"],
             "periodo": cf["periodo"],
@@ -1398,9 +1416,13 @@ class Programmazione(MateSensor):
             "reduce_amps": c.home_reduce_amps,
         }
         return {"schedule": dict(sch), "gse": gse, "home": home,
+                "clima_mappato": bool(c.clima_command),
                 "zone_prices": dict(c.zone_prices),
                 "notify_texts": dict(c.notify_texts),
-                "notify_service": str(c.notify_service or "")}
+                "notify_service": str(c.notify_service or ""),
+                # il pannello mostra questi valori (si cambiano in Configura)
+                "notify_days": c.notify_days,
+                "plug_entity": str(c.opts.get(CONF_PLUG_ENTITY) or "")}
 
 
 class Percorrenza(MateSensor):
@@ -1434,22 +1456,11 @@ class Assicurazione(MateSensor):
 
     @property
     def native_value(self):
-        from datetime import date as _date
-        data = self.coordinator.data.get("assicurazione", {}).get("data", "")
-        if not data:
-            return 0
-        try:
-            d0 = _date.fromisoformat(str(data))
-        except ValueError:
-            return 0
-        oggi = _date.today()
-        prossima = _date(oggi.year, d0.month, d0.day)
-        if prossima < oggi:
-            try:
-                prossima = _date(oggi.year + 1, d0.month, d0.day)
-            except ValueError:
-                return 0
-        return (prossima - oggi).days
+        # giorni alla scadenza; negativi = scaduta, 0 anche se non impostata
+        oggi = dt_util.now().date()
+        prossima = next_deadline(
+            self.coordinator.data.get("assicurazione", {}).get("data"), oggi)
+        return (prossima - oggi).days if prossima else 0
 
     @property
     def extra_state_attributes(self):
@@ -1700,7 +1711,7 @@ class BydPressioniPneumatici(MateSensor):
 
 
 class UsoTipico(MateSensor):
-    """Km previsti per la partenza tipica di oggi (appresi dai viaggi)."""
+    """Km previsti per la prossima partenza tipica (imparati dai viaggi passati)."""
 
     def __init__(self, coordinator, name):
         super().__init__(coordinator, name)
@@ -1720,9 +1731,18 @@ class UsoTipico(MateSensor):
     def extra_state_attributes(self):
         coord = self.coordinator
         need = coord.dep_need
-        now = datetime.now()
+        now = dt_util.now()
         dep = next_departure(now, coord._dep_stats or {}, reserve_km=coord.reserve_km)
-        stat = (coord._dep_stats or {}).get(now.weekday())
+        stat = coord.dep_stat
+        counters = coord.store.data.get("counters", {}) or {}
+        try:
+            attivo = bool(coord._switch_on("notify_ready"))
+        except Exception:
+            attivo = False
+        try:
+            spina = coord._plug_connected()
+        except Exception:
+            spina = None
         return {
             "settimana": departures_summary(coord._dep_stats or {}),
             "partenza_prevista": dep.isoformat(timespec="minutes") if dep else None,
@@ -1731,6 +1751,29 @@ class UsoTipico(MateSensor):
             "kwh_mancanti": need.charge_kwh,
             "target_soc": need.target_soc,
         }
+
+
+class CaricaIntelligente(MateSensor):
+    """Cosa farà la carica intelligente, con il piano e i prezzi delle prossime ore."""
+
+    _attr_device_class = SensorDeviceClass.ENUM
+    _attr_options = ["spenta", "impara", "soc_ignoto", "basta", "programmata", "in_corso",
+                     "da_collegare", "fuori_casa", "saltata", "subito"]
+
+    def __init__(self, coordinator, name):
+        super().__init__(coordinator, name)
+        self._attr_unique_id = f"{coordinator.entry.entry_id}_smart_charge"
+        self._attr_translation_key = "smart_charge"
+        self._attr_icon = "mdi:brain"
+
+    @property
+    def native_value(self):
+        return (self.coordinator.data.get("smart") or {}).get("stato")
+
+    @property
+    def extra_state_attributes(self):
+        info = self.coordinator.data.get("smart") or {}
+        return {k: v for k, v in info.items() if k != "stato"}
 
 
 class ShadowAccordo(MateSensor):
@@ -1746,12 +1789,12 @@ class ShadowAccordo(MateSensor):
 
     @property
     def native_value(self):
-        return ShadowLog(self.coordinator.store.data.get("shadow")).summary(
-            datetime.now())["accordo_pct"]
+        summ = ShadowLog(self.coordinator.store.data.get("shadow")).summary(dt_util.now())
+        return summ["accordo_pct"]
 
     @property
     def extra_state_attributes(self):
-        summ = ShadowLog(self.coordinator.store.data.get("shadow")).summary(datetime.now())
+        summ = ShadowLog(self.coordinator.store.data.get("shadow")).summary(dt_util.now())
         return {
             "giorni": summ["giorni"],
             "quarti": summ["quarti"],

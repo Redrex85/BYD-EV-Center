@@ -152,6 +152,24 @@ Con il profilo **Enterprise** mappa il **sensore rete** (e, se hai la batteria d
 
 ⚠️ **Ricariche fatte prima dell'installazione**: dichiara **solo** i kWh **pagati** (colonnine/rete). **Non** inserire i kWh caricati dal tuo fotovoltaico: sono gratis e conteggiarli come spesa **ridurrebbe** il risparmio.
 
+### 🧠 Carica intelligente
+
+In *Automazioni* trovi la **Carica intelligente**. Dai viaggi già registrati impara a che ora parti e quanta energia serve, poi sceglie quando caricare entro la partenza. Il select *Modalità Carica Intelligente* ha tre valori:
+
+- **Prova** (quella iniziale): calcola il piano e lo confronta con le ricariche vere, **senza comandare niente**.
+- **Attiva**: avvia e ferma la wallbox al posto del programma a orario. Servono i comandi di avvio e stop in *Configura → Wallbox*. I limiti GSE hanno sempre la precedenza.
+- **Spenta**.
+
+Si carica almeno fino alla *Carica Minima Intelligente* (50%) e al massimo fino all'*Obiettivo Ricarica*. Finché le partenze non sono state imparate vale il programma a orario.
+
+**Prezzi.** In *Configura → Impostazioni → Prezzi* puoi indicare, in ordine di precedenza:
+
+1. una o più entità con i **prezzi delle prossime ore**: Nord Pool, Tibber, Octopus Energy (le due entità `event` *current day rates* e *next day rates*, da attivare in quella integrazione), ENTSO-e, EPEX Spot, Prezzi PUN Mensili o un sensore con un elenco simile negli attributi;
+2. i prezzi delle **fasce italiane F1, F2 e F3** (con la bioraria: stesso prezzo per F2 e F3). Servono tutti e tre. Valgono anche per il costo delle ricariche, se non c'è un sensore del prezzo;
+3. altrimenti vale il prezzo unico e si preferiscono le ore del programma a orario.
+
+**Notifiche con pulsanti.** Con un servizio `notify.mobile_app_…` gli avvisi di partenza, di batteria bassa e il piano della sera hanno i pulsanti *Carica ora*, *Salta stanotte* e *Porta al 100%*. Funzionano in ogni modalità, anche con la carica intelligente spenta.
+
 ## 📈 Cosa crea
 
 Oltre **90 entità** sul dispositivo *"BYD EV Center"* (prefisso = nome scelto), più i nuovi sensori BYD:
@@ -173,7 +191,7 @@ Switch       Notifica Avvio/Fine Ricarica · Promemoria Batteria Bassa · Carica
 Number       Costo Casa/Colonnina/FV · Capacità · Obiettivo Ricarica · SOH Ufficiale
              Costo Assicurazione · % Promemoria · % Avvio/Stop Carica
 Time         Promemoria Inizio/Fine · Carica Orario Avvio/Stop
-Select       Filtro Tipo/Periodo/Anno Ricariche
+Select       Filtro Tipo/Periodo/Anno Ricariche · Modalità Carica Intelligente
 Pulsanti     Chiudi Viaggio · Esporta CSV · Reset Km/Energia/Costi
 ```
 
@@ -207,6 +225,8 @@ La foto dell'auto viene scelta dal modello nel wizard.
 In [`examples/automazioni_esempio.yaml`](examples/automazioni_esempio.yaml) trovi notifiche pronte: ricarica completata, batteria bassa fuori casa, riassunto serale.
 
 ## 🛠️ Servizi
+
+> Con **più auto** aggiungi `entry_id` a ogni chiamata (nella schermata Azioni è il campo «Auto»): senza, la chiamata viene rifiutata. `reset_counters`, `delete_charge`, `delete_trip`, `delete_maintenance`, `export_data`, `export_trips_csv`, `import_data`, `set_notify_texts`, `create_dashboard` e `set_auto_state` sono **riservati agli amministratori**, come i pulsanti Esporta CSV e Reset. Le date sono `AAAA-MM-GG`.
 
 ```yaml
 # Chiude subito il viaggio in corso
@@ -443,7 +463,7 @@ Switch     Charge Start/Finish Notification · Low Battery Reminder · Scheduled
 Number     Home/Public/Solar Price · Capacity · Charge Target · Official SOH
            Insurance Cost · Reminder % · Start/Stop Charge %
 Time       Reminder Start/End · Scheduled Charge Start/Stop
-Select     Charge Type/Period/Year Filter
+Select     Charge Type/Period/Year Filter · Smart Charging Mode
 Buttons    Close Trip · Export CSV · Reset Km/Energy/Costs
 ```
 
@@ -477,6 +497,8 @@ The car photo comes from the model chosen in the wizard.
 [`examples/automazioni_esempio.yaml`](examples/automazioni_esempio.yaml) has ready notifications: charge finished, low battery away from home, evening summary.
 
 ## 🛠️ Services
+
+> With **several cars** add `entry_id` to every call (the "Car" field in the Actions screen): without it the call is rejected. `reset_counters`, `delete_charge`, `delete_trip`, `delete_maintenance`, `export_data`, `export_trips_csv`, `import_data`, `set_notify_texts`, `create_dashboard` and `set_auto_state` are **administrator-only**, as are the Export CSV and Reset buttons. Dates are `YYYY-MM-DD`.
 
 ```yaml
 # Closes the current trip immediately
