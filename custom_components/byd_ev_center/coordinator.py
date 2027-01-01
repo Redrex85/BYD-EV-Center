@@ -709,7 +709,9 @@ _NOTIFY_L10N: dict[str, dict[str, str]] = {
 # Questi testi finiscono in NOMI di entita' e VALORI di stato: HA non li traduce
 # da solo (le label del pannello si, questi no), quindi vanno scelti qui.
 for _lingua, _testi in SMART_L10N.items():
-    _NOTIFY_L10N[_lingua].update(_testi)
+    # i twin spediscono 5 lingue: hr/nl nei testi smart restano inutilizzati
+    if _lingua in _NOTIFY_L10N:
+        _NOTIFY_L10N[_lingua].update(_testi)
 
 _UI_L10N: dict[str, dict[str, str]] = {
     "it": {
@@ -2968,18 +2970,29 @@ class BydMateCoordinator(SmartMixin, DataUpdateCoordinator):
             km_giorno = _km_giorno or 15000.0 / 365.0  # senza storico: 15000 km/anno
             manutenzioni = self.store.data.get("maintenance", [])
 
-            def _due(label: str, key: str, interval_km: float, last_change: bool = False) -> None:
+            def _due(label: str, key: str, interval_km: float, last_change: bool = False, esclusiva: bool = False) -> None:
                 """Calcola la scadenza per km (+ eventuale data).
 
                 `last_change=True` (gomme): il valore salvato è il km dell'**ultimo cambio**,
                 quindi l'obiettivo è `ultimo + intervallo`.
                 `last_change=False` (tagliando): il valore salvato è già l'obiettivo in km.
+                `esclusiva=True` (tagliando): con una data salvata e nessun km esplicito
+                conta solo la data; con entrambi decide `tagliando_mode`.
                 """
                 recs = [m for m in manutenzioni if key in str(m.get("tipo", "")).lower()]
                 last = max(recs, key=lambda m: (str(m.get("data", "")), m.get("id", 0)), default=None)
                 last_km = _f(last.get("km")) if last else 0.0
                 kmv = scad_cfg.get(f"{key}_km")
-                if kmv is None:
+                dv = str(scad_cfg.get(f"{key}_data") or "").strip()
+                # tagliando (esclusiva): una data scritta senza km esplicito conta
+                # solo la data, anche quando la stima a km risulta gia superata;
+                # con entrambi salvati decide la modalita (config/set_tagliando)
+                modo = "km"
+                if esclusiva and dv and kmv is None:
+                    modo = "data"
+                elif esclusiva and dv and kmv is not None:
+                    modo = str(scad_cfg.get("tagliando_mode") or "km")
+                if kmv is None and modo == "km":
                     # nessun km di partenza noto: NON si inventa dall'odometro,
                     # semplicemente la scadenza a km non esiste (il pannello
                     # mostra "nessuna scadenza" finche' non viene impostata)
@@ -2987,7 +3000,7 @@ class BydMateCoordinator(SmartMixin, DataUpdateCoordinator):
                 elif last_change:
                     # ultimo cambio dichiarato → obiettivo = ultimo + intervallo
                     kmv = _f(kmv) + interval_km
-                if kmv:
+                if kmv and modo == "km":
                     target = _f(kmv)
                     mancanti = target - odometer
                     giorni = int(mancanti / km_giorno)
@@ -2997,8 +3010,7 @@ class BydMateCoordinator(SmartMixin, DataUpdateCoordinator):
                                      "km": round(mancanti, 0),
                                      "data": f"{target:.0f} km",
                                      "giorni": giorni})
-                dv = str(scad_cfg.get(f"{key}_data") or "").strip()
-                if dv:
+                if dv and (not esclusiva or modo == "data"):
                     try:
                         td = _date.fromisoformat(dv)
                         scadenze.append({"key": key, "nome": self._ui(f"scad_{key}"),
@@ -3007,7 +3019,7 @@ class BydMateCoordinator(SmartMixin, DataUpdateCoordinator):
                     except ValueError:
                         pass
 
-            _due("Tagliando", "tagliando", self.tagliando_intervallo)
+            _due("Tagliando", "tagliando", self.tagliando_intervallo, esclusiva=True)
             # gomme: il valore impostato è l'ULTIMO CAMBIO → obiettivo = ultimo + intervallo
             _due("Cambio gomme", "gomme", self.tyre_interval, last_change=True)
             # tagliando annuale conteggiato dalla data di consegna dell'auto

@@ -24,7 +24,7 @@
  * Colori dal tema di Home Assistant. Lingua, miglia, sterline e separatore
  * decimale sono quelli scelti nel pannello.
  */
-const CARD_VER = "1.1.0-beta";
+const CARD_VER = "1.1.2-beta";
 let _cardVerChecked = false;
 
 /** testo non fidato dentro innerHTML */

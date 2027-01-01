@@ -1,3 +1,11 @@
+## 1.1.2-beta - Fix scadenza tagliando: la data salvata conta davvero
+
+- **Tagliando: data e km non si escludevano**: se salvavi solo la data di scadenza, il pannello continuava a mostrare (e notificare) anche la scadenza a chilometraggio, ricavata dall'ultimo tagliando. Ora, con una data salvata e nessun km esplicito, conta solo la data.
+- **Se hai salvato sia km sia data**, quale dei due conta lo decide l'impostazione «Tagliando: scadenza per km o data» in Configura (prima l'impostazione non veniva letta nel calcolo).
+- **Nessun dato salvato**: resta la stima a km dall'ultimo intervento, come prima. Il cambio gomme non cambia (km e data restano entrambi).
+- Aggiunto test automatico sul calcolo delle scadenze (5 casi: sola data, soli km, entrambi per modalità, stima, gomme).
+- **Fix avvio integrazione**: un blocco di testi in olandese/croato rimasto nel porting faceva fallire il caricamento del coordinator (`KeyError: 'nl'`); ora le lingue non previste dal twin vengono ignorate.
+
 ## 1.1.1-beta - Fix etichetta menu "BYD Veicolo" e "Pronto per partire"
 
 - **Voce di menu "BYD Veicolo" mostrava "Pronto per partire"**: chiave i18n `nav_p12` duplicata nel pannello (l'ultima vinceva nell'oggetto JS); la seconda occorrenza è ora `nav_p13`, corretta in tutte e 5 le lingue.
