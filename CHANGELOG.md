@@ -1,3 +1,10 @@
+## 1.1.1-beta - Fix etichetta menu "BYD Veicolo" e "Pronto per partire"
+
+- **Voce di menu "BYD Veicolo" mostrava "Pronto per partire"**: chiave i18n `nav_p12` duplicata nel pannello (l'ultima vinceva nell'oggetto JS); la seconda occorrenza è ora `nav_p13`, corretta in tutte e 5 le lingue.
+- **Pagina "Pronto per partire" senza traduzione**: mancava la chiave `nav_p13` (entrambe le pagine usavano `nav_p12`), ora presente in IT/EN/FR/ES/DE.
+- **Tile "Pronto per partire" in Panoramica apriva la pagina sbagliata**: il pulsante puntava a `p12` (BYD Veicolo) invece di `p13`, corretto.
+- **Stile riepilogo "Dati" nella pagina "Pronto per partire"**: selettore CSS ancora su `#p12` dopo il cambio di numero pagina, spostato su `#p13`.
+
 ## 1.1.0-beta - Carica intelligente, ore economiche, notifiche con pulsanti
 
 Versione beta. Provata con test automatici (Home Assistant 2025.11, wallbox e prezzi simulati) e aprendo il pannello in un browser con un Home Assistant simulato: **non** su auto, wallbox, telefoni o servizi di prezzo veri

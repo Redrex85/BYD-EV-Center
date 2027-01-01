@@ -20,7 +20,7 @@
  */
 
 /** Versione compilata: usata per l'auto-refresh quando l'integrazione viene aggiornata. */
-const REC_VER = "1.1.0-beta";
+const REC_VER = "1.1.1-beta";
 const BYD_VER = REC_VER;
 let _recVerChecked = false;
 /** timestamp del caricamento pagina: cache-busting della foto utente senza flicker */
@@ -53,7 +53,7 @@ const I18N = {
     note_display_only: "Solo visualizzazione pannello: sensori e storico restano in km/€.",
     nts_ready: "🚗 Auto pronta",
     nt_ready: "🚗 Auto pronta",
-          nav_p12: "Pronto per partire",
+          nav_p13: "Pronto per partire",
         h3_apprendimento: "Pronto per partire",
         lrn_status: "Stato",
         lrn_samples: "Campioni",
@@ -381,7 +381,7 @@ const I18N = {
     note_display_only: "Panel display only: sensors and history stay in km/€.",
     nts_ready: "🚗 Car ready",
     nt_ready: "🚗 Car ready",
-          nav_p12: "Ready to leave",
+          nav_p13: "Ready to leave",
         h3_apprendimento: "Ready to leave",
         lrn_status: "Status",
         lrn_samples: "Samples",
@@ -709,7 +709,7 @@ const I18N = {
     note_display_only: "Affichage panneau uniquement : capteurs et historique restent en km/€.",
     nts_ready: "🚗 Voiture prête",
     nt_ready: "🚗 Voiture prête",
-          nav_p12: "Prêt au départ",
+          nav_p13: "Prêt au départ",
         h3_apprendimento: "Prêt au départ",
         lrn_status: "Statut",
         lrn_samples: "Échantillons",
@@ -1046,7 +1046,7 @@ const I18N = {
     note_display_only: "Solo visualización del panel: sensores e historial siguen en km/€.",
     nts_ready: "🚗 Coche listo",
     nt_ready: "🚗 Coche listo",
-          nav_p12: "Listo para salir",
+          nav_p13: "Listo para salir",
         h3_apprendimento: "Listo para salir",
         lrn_status: "Estado",
         lrn_samples: "Muestras",
@@ -1383,7 +1383,7 @@ const I18N = {
     note_display_only: "Nur Panel-Anzeige: Sensoren und Verlauf bleiben in km/€.",
     nts_ready: "🚗 Auto bereit",
     nt_ready: "🚗 Auto bereit",
-          nav_p12: "Bereit zur Abfahrt",
+          nav_p13: "Bereit zur Abfahrt",
         h3_apprendimento: "Bereit zur Abfahrt",
         lrn_status: "Status",
         lrn_samples: "Proben",
@@ -10954,8 +10954,8 @@ dialog .azioni-riga{justify-content:flex-end;margin-top:20px}
 .p1-km .graf .colonna i{background:var(--d-viaggio)}
 .p1-km .graf .barre,.p1-km .graf .etichette{gap:2px}
 /* == ricarica == */
-#p4 .app a,#p4 details.apri>summary,#p9 details.apri>summary,#p11 details.apri>summary,#p12 details.apri>summary{color:var(--txt)}
-#p4 .btn.testo,#p9 .btn.testo,#p11 .btn.testo,#p12 .btn.testo{color:var(--txt)}
+#p4 .app a,#p4 details.apri>summary,#p9 details.apri>summary,#p11 details.apri>summary,#p13 details.apri>summary{color:var(--txt)}
+#p4 .btn.testo,#p9 .btn.testo,#p11 .btn.testo,#p13 .btn.testo{color:var(--txt)}
 .ric-eroe{min-width:0;padding:20px;border-radius:8px;background:var(--s1)}
 .ric-frase{max-width:44ch;font-size:20px;font-weight:500;line-height:1.3;text-wrap:balance}
 .ric-sotto{margin-top:4px;color:var(--muted);font-size:13px}
@@ -11706,10 +11706,10 @@ const PAGES = () => ({
   <div class="p1-due">
     <div class="p1-col">
       <section class="sez p1-pronto">
-        <h2>${_t("nav_p12", "Pronto per partire")}</h2>
+        <h2>${_t("nav_p13", "Pronto per partire")}</h2>
         <p class="p1-verdetto"><span class="sr">${_t("lrn_status", "Stato")}: </span><b data-l="tile">—</b></p>
         <p class="p1-sotto" data-c="p1-partenza"></p>
-        ${_p1Vai("p12", _t("u_pronto_apri"))}
+        ${_p1Vai("p13", _t("u_pronto_apri"))}
       </section>
       <section class="sez">
         <h2>${_t("h3_efficienza", "Efficienza")}</h2>
